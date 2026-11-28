@@ -9,6 +9,7 @@ import {
   notBeforeMinute,
   nowInTz,
   occupiedSlotKeys,
+  tenantTimezone,
   toMinutes,
   weekdayOf,
   zonedToUtc,
@@ -130,7 +131,7 @@ booking.post('/t/:tenantId/bookings', async (c) => {
     fs.get<ClientDoc>(`tenants/${tenantId}/clients/${clientId}`),
   ]);
   const rules = tenant.bookingRules;
-  const tz = tenant.timezone;
+  const tz = tenantTimezone(tenant);
 
   // Profissional e serviços válidos
   if (!pro || !pro.active) throw new HTTPException(409, { message: 'Este barbeiro não está disponível' });
@@ -258,7 +259,7 @@ booking.get('/t/:tenantId/bookings/:id', async (c) => {
     {
       ...publicData,
       canConfirm: appt.status === 'scheduled' && Date.now() < new Date(appt.start).getTime(),
-      tenant: { name: tenant.name, phone: tenant.phone, address: tenant.address, slug: tenant.slug, timezone: tenant.timezone, theme: tenant.theme ?? 'cobre' },
+      tenant: { name: tenant.name, phone: tenant.phone, address: tenant.address, slug: tenant.slug, timezone: tenantTimezone(tenant), theme: tenant.theme ?? 'cobre' },
       canCancel: (appt.status === 'scheduled' || appt.status === 'confirmed') && Date.now() <= cancelDeadline.getTime(),
       cancelDeadline: cancelDeadline.toISOString(),
     },

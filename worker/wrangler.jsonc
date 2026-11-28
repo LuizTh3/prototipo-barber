@@ -27,14 +27,12 @@
   "env": {
     "production": {
       "vars": {
-        "FIREBASE_PROJECT_ID": "barbearia-5b71f",
-        "USE_EMULATORS": "false",
-        // Endereço do site no Cloudflare Pages (sem barra no final). Ao comprar o domínio, adicione-o separado por vírgula.
         "ALLOWED_ORIGINS": "https://nareguanorte.pages.dev",
-        "CLOUDINARY_CLOUD_NAME": "Root",
         "CLOUDINARY_API_KEY": "851259218862268",
-        // Fotos ficam em nareguanorte/<id-da-loja>/{logo,servicos,barbeiros}
-        "CLOUDINARY_ROOT_FOLDER": "nareguanorte"
+        "CLOUDINARY_CLOUD_NAME": "uw48y2hy",
+        "CLOUDINARY_ROOT_FOLDER": "nareguanorte",
+        "FIREBASE_PROJECT_ID": "barbearia-5b71f",
+        "USE_EMULATORS": "false"
       }
     }
   }

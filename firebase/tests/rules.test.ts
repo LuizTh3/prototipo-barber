@@ -253,6 +253,10 @@ describe('barbeiros e folgas', () => {
       setDoc(doc(ownerA(), 'tenants/A/timeOff/f2'), { professionalId: null, startDate: '2026-12-25', endDate: '2026-12-20' }),
     ));
   it('dono escolhe tema válido', () => assertSucceeds(updateDoc(doc(ownerA(), 'tenants/A'), { theme: 'verde' })));
+  it('dono muda o fuso para o Acre', () =>
+    assertSucceeds(updateDoc(doc(ownerA(), 'tenants/A'), { timezone: 'America/Rio_Branco' })));
+  it('fuso não suportado é recusado', () =>
+    assertFails(updateDoc(doc(ownerA(), 'tenants/A'), { timezone: 'Europe/Lisbon' })));
   it('tema inexistente é recusado', () => assertFails(updateDoc(doc(ownerA(), 'tenants/A'), { theme: 'rosa' })));
   it('dono salva modelo de mensagem', () =>
     assertSucceeds(updateDoc(doc(ownerA(), 'tenants/A'), { messageTemplates: { confirmation: 'Olá {cliente}' } })));

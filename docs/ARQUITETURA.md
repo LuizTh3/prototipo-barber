@@ -214,7 +214,7 @@ O `tenantId` e o `role` vêm de **custom claims** definidas por Function, nunca 
 - **Desempenho:** página pública com LCP abaixo de 2,5 s em 4G e bundle público separado do admin (code splitting).
 - **Mobile-first:** a maioria dos clientes e barbeiros vai usar pelo celular. Considerar PWA instalável.
 - **LGPD:** coleta mínima (nome e telefone), consentimento na página pública, política de privacidade, exclusão de cliente sob pedido.
-- **Fuso horário:** toda exibição usa `tenant.timezone`.
+- **Fuso horário:** toda exibição usa `tenant.timezone` (padrão: Acre, `America/Rio_Branco`). Fusos aceitos em `packages/shared/src/timezones.ts`.
 - **Observabilidade:** logs das Functions e Sentry (plano gratuito) no front.
 
 ---

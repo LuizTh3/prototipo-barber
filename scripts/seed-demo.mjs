@@ -209,7 +209,7 @@ if (!ref) {
 }
 const t = `tenants/${ref.tenantId}`;
 const tenant = await get(t);
-const tz = tenant.timezone || 'America/Sao_Paulo';
+const tz = tenant.timezone || 'America/Rio_Branco';
 const step = tenant.bookingRules?.slotStepMin || 15;
 const statsDates = async () => (await list(`${t}/stats`)).map((s) => s.id.replace('daily_', ''));
 

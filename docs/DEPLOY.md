@@ -262,6 +262,15 @@ npm run demo -- --clear --prod C:\chaves\barber-service-account.json
 
 > Mudanças em `packages/shared` afetam **site e API**: publique os dois.
 
+### Fuso horário das lojas
+Toda loja nova nasce no fuso do **Acre (UTC−5)**. Para mudar o fuso de uma loja que já existe, mantendo os horários marcados (um corte às 09:00 continua às 09:00):
+
+```powershell
+npm run set-timezone -- --all --prod C:\chaves\barber-service-account.json
+```
+
+Use um slug no lugar de `--all` para uma loja só, e `--tz America/Sao_Paulo` para outro fuso. Os fusos aceitos ficam em `packages/shared/src/timezones.ts`. Para liberar um novo, acrescente uma linha lá e o mesmo nome em `validTimezone` no `firebase/firestore.rules`.
+
 Cada `git push` em outra branch gera um *preview* (`HASH.SEU-PROJETO.pages.dev`). Esses previews não conseguem falar com a API, porque o CORS só libera o endereço de produção. Isso é esperado.
 
 ---

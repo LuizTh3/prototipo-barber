@@ -7,6 +7,7 @@ import {
   STATUS_LABELS,
   type AppointmentStatus,
   type PaymentMethod,
+  tenantTimezone,
   type Report,
 } from '@barber/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -49,7 +50,7 @@ export default function ReportsPage() {
   const { data: tenant } = useTenant();
   const pros = professionals.useList();
   const svc = services.useList();
-  const today = nowInTz(tenant?.timezone ?? 'America/Sao_Paulo').date;
+  const today = nowInTz(tenantTimezone(tenant)).date;
 
   // Rascunho dos filtros (só vale ao clicar em "Gerar": cada geração lê os atendimentos do período)
   const [preset, setPreset] = useState<PeriodKey | 'custom'>('month');

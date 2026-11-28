@@ -18,6 +18,8 @@ import { connect, withoutProd } from './lib/firebase-admin.mjs';
 const TENANT_ID = 'demo-barbearia-allah';
 const SLUG = 'barbearia-allah';
 // Conta de demonstração SÓ dos emuladores locais (some ao reiniciá-los).
+// Mesmo padrão de packages/shared/src/timezones.ts (DEFAULT_TIMEZONE).
+const TZ = 'America/Rio_Branco';
 const LOCAL_OWNER = { email: 'dono@barbeariaallah.demo', password: 'demo-allah-2026' };
 
 const rawArgs = process.argv.slice(2);
@@ -150,7 +152,7 @@ if (ownerEmail) {
   owner.email = LOCAL_OWNER.email;
 }
 
-const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const today = new Date().toLocaleDateString('en-CA', { timeZone: TZ });
 const addDays = (d, n) => {
   const [y, m, dd] = d.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, dd + n)).toISOString().slice(0, 10);
@@ -224,7 +226,7 @@ const writes = [
   setDoc(t, {
     name: 'Barbearia Allah',
     slug: SLUG,
-    timezone: 'America/Sao_Paulo',
+    timezone: TZ,
     phone: '(11) 90000-0000',
     address: 'Rua das Navalhas, 100 – Centro, São Paulo/SP',
     plan: 'free',

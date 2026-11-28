@@ -13,6 +13,11 @@ service cloud.firestore {
     function onlyChanges(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
+    // Fusos aceitos: mesma lista de packages/shared/src/timezones.ts (TIMEZONES).
+    function validTimezone() {
+      return !('timezone' in request.resource.data)
+        || request.resource.data.timezone in ['America/Rio_Branco', 'America/Sao_Paulo'];
+    }
     // Fotos só podem apontar para o Cloudinary (o upload é assinado pelo Worker).
     function validImage(field) {
       return !(field in request.resource.data)
@@ -41,6 +46,7 @@ service cloud.firestore {
       allow update: if isOwner(t)
         && onlyChanges(['name', 'phone', 'address', 'logoUrl', 'timezone', 'bookingRules', 'theme', 'messageTemplates'])
         && validImage('logoUrl')
+        && validTimezone()
         && (!('theme' in request.resource.data) || request.resource.data.theme in ['cobre', 'verde'])
         && (!('messageTemplates' in request.resource.data)
             || request.resource.data.messageTemplates.get('confirmation', '').size() <= 1000);

@@ -6,3 +6,4 @@ export * from './phone';
 export * from './calendar';
 export * from './reports';
 export * from './messages';
+export * from './timezones';

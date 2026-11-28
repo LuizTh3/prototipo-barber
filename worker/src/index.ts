@@ -5,6 +5,7 @@ import {
   setRoleSchema,
   signUploadSchema,
   slugSchema,
+  tenantTimezone,
   type Professional,
   type Service,
   type Tenant,
@@ -255,7 +256,7 @@ app.get('/public/:slug', async (c) => {
     fs.query<Professional>(base, 'professionals', active),
     fs.query<TimeOff>(base, 'timeOff'),
   ]);
-  const today = nowInTz(tenant.timezone).date;
+  const today = nowInTz(tenantTimezone(tenant)).date;
 
   const body = {
     tenantId: ref.tenantId,
@@ -265,7 +266,7 @@ app.get('/public/:slug', async (c) => {
     address: tenant.address,
     logoUrl: tenant.logoUrl,
     theme: tenant.theme ?? 'cobre',
-    timezone: tenant.timezone,
+    timezone: tenantTimezone(tenant),
     bookingRules: { ...DEFAULT_BOOKING_RULES, ...tenant.bookingRules },
     services: services.sort((a, b) => a.order - b.order),
     // Só dados públicos do barbeiro (sem comissão nem conta vinculada).

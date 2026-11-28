@@ -1,4 +1,4 @@
-import { nowInTz, timeOffSchema, type TimeOff } from '@barber/shared';
+import { nowInTz, timeOffSchema, type TimeOff, tenantTimezone } from '@barber/shared';
 import { CalendarOff, Plus, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState, type FormEvent } from 'react';
@@ -20,7 +20,7 @@ export default function TimeOffPage() {
   const remove = timeOffs.useRemove();
   const [open, setOpen] = useState(false);
 
-  const today = nowInTz(tenant?.timezone ?? 'America/Sao_Paulo').date;
+  const today = nowInTz(tenantTimezone(tenant)).date;
   const upcoming = (data ?? []).filter((t) => t.endDate >= today);
   const proName = (id: string | null) => (id === null ? null : (pros?.find((p) => p.id === id)?.name ?? 'Barbeiro removido'));
 

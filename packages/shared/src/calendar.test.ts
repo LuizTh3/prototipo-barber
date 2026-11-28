@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, dayAvailability, isDayOff, notBeforeMinute, weekdayOf, zonedToUtc } from './calendar';
 import { formatPhoneBR, maskPhoneBR, normalizePhoneBR } from './phone';
-import { professionalSchema, timeOffSchema } from './schemas';
+import { createTenantSchema, professionalSchema, timeOffSchema } from './schemas';
+import { DEFAULT_TIMEZONE, TIMEZONES } from './timezones';
 import { fromMinutes } from './time';
 
 const TZ = 'America/Sao_Paulo';
@@ -14,6 +15,18 @@ describe('datas e fuso', () => {
   it('addDays vira o mês', () => expect(addDays('2026-11-30', 1)).toBe('2026-12-01'));
   it('zonedToUtc: 14:00 em São Paulo (UTC-3) = 17:00Z', () => {
     expect(zonedToUtc('2026-11-28', 14 * 60, TZ).toISOString()).toBe('2026-11-28T17:00:00.000Z');
+  });
+  it('zonedToUtc: 14:00 no Acre (UTC-5) = 19:00Z', () => {
+    expect(zonedToUtc('2026-11-28', 14 * 60, 'America/Rio_Branco').toISOString()).toBe('2026-11-28T19:00:00.000Z');
+  });
+  it('loja nova nasce no fuso do Acre; fuso fora da lista é recusado', () => {
+    const base = { name: 'Loja', slug: 'loja', ownerEmail: 'dono@exemplo.com' };
+    expect(createTenantSchema.parse(base).timezone).toBe('America/Rio_Branco');
+    expect(DEFAULT_TIMEZONE in TIMEZONES).toBe(true);
+    expect(createTenantSchema.safeParse({ ...base, timezone: 'Europe/Lisbon' }).success).toBe(false);
+  });
+  it('todo fuso da lista é reconhecido pelo Intl', () => {
+    for (const tz of Object.keys(TIMEZONES)) expect(() => new Intl.DateTimeFormat('pt-BR', { timeZone: tz })).not.toThrow();
   });
   it('notBeforeMinute respeita antecedência', () => {
     const now = new Date('2026-11-28T13:10:00Z'); // 10:10 em SP

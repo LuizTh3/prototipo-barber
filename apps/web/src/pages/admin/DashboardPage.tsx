@@ -6,6 +6,7 @@ import {
   PAYMENT_LABELS,
   WEEKDAY_LABELS,
   WEEKDAYS,
+  tenantTimezone,
   type PaymentMethod,
 } from '@barber/shared';
 import { AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarClock, Check, Circle } from 'lucide-react';
@@ -211,7 +212,7 @@ export default function DashboardPage() {
   const { claims } = useAuth();
   const { data: tenant } = useTenant();
   const isOwner = claims.role === 'owner';
-  const today = nowInTz(tenant?.timezone ?? 'America/Sao_Paulo').date;
+  const today = nowInTz(tenantTimezone(tenant)).date;
   const svc = services.useList();
   const pros = professionals.useList();
   const todayAppts = useAppointments(today, today);

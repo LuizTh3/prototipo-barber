@@ -191,8 +191,6 @@ export const DEFAULT_BOOKING_RULES: BookingRules = {
   maxUpcomingPerPhone: 2,
 };
 
-export const DEFAULT_TIMEZONE = 'America/Sao_Paulo';
-
 /** Expediente padrão sugerido ao cadastrar um barbeiro. */
 export const DEFAULT_WEEKLY: WeeklySchedule = {
   tue: [{ start: '09:00', end: '12:00' }, { start: '13:00', end: '19:00' }],

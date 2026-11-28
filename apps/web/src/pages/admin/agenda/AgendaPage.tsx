@@ -1,4 +1,4 @@
-import { addDays, nowInTz, weekdayOf, WEEKDAYS } from '@barber/shared';
+import { addDays, nowInTz, weekdayOf, WEEKDAYS, tenantTimezone } from '@barber/shared';
 import { CalendarDays, ChevronLeft, ChevronRight, Lock, MessageCircle, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -27,7 +27,7 @@ function weekStart(date: string) {
 
 export default function AgendaPage() {
   const { data: tenant } = useTenant();
-  const tz = tenant?.timezone ?? 'America/Sao_Paulo';
+  const tz = tenantTimezone(tenant);
   const today = nowInTz(tz).date;
 
   const [view, setView] = useState<'day' | 'week'>('day');

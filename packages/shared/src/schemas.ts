@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { WEEKDAYS, type Weekday } from './types';
 import { toMinutes } from './time';
 import { normalizePhoneBR } from './phone';
+import { DEFAULT_TIMEZONE, timezoneSchema } from './timezones';
 
 export const slugSchema = z
   .string()
@@ -17,7 +18,7 @@ export const createTenantSchema = z.object({
   name: z.string().trim().min(2).max(80),
   slug: slugSchema,
   ownerEmail: z.string().email(),
-  timezone: z.string().default('America/Sao_Paulo'),
+  timezone: timezoneSchema.default(DEFAULT_TIMEZONE),
   phone: z.string().max(20).optional(),
 });
 export type CreateTenantInput = z.infer<typeof createTenantSchema>;
