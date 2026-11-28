@@ -159,7 +159,7 @@ function BookingFlow({ profile }: { profile: PublicProfile }) {
           transition={{ duration: 6, repeat: Infinity }}
         />
         <ModeToggle className="absolute top-3 right-3 bg-black/15 [&_button]:text-primary-foreground/80" />
-        <div className="relative mx-auto flex max-w-xl items-center gap-4 px-4 py-8">
+        <div className="relative mx-auto flex max-w-xl items-center gap-4 px-4 pt-10 pb-16">
           {profile.logoUrl ? (
             <img src={profile.logoUrl} alt="" className="size-16 rounded-2xl object-cover ring-2 ring-white/40" />
           ) : (
@@ -183,9 +183,10 @@ function BookingFlow({ profile }: { profile: PublicProfile }) {
         </div>
       </header>
 
-      <main className="mx-auto -mt-4 max-w-xl px-4">
+      {/* Conteúdo sobe sobre o cabeçalho de propósito (z-10 o mantém na frente) */}
+      <main className="relative z-10 mx-auto -mt-8 max-w-xl px-4">
         {myBookings.length > 0 && step === 'services' && (
-          <Card size="sm" className="mb-4">
+          <Card size="sm" className="mb-4 shadow-lg shadow-black/10">
             <CardContent>
               <p className="mb-2 text-sm font-medium">Seus próximos horários</p>
               {myBookings.map((b) => (
@@ -204,7 +205,7 @@ function BookingFlow({ profile }: { profile: PublicProfile }) {
           </Card>
         )}
 
-        <Card className="overflow-visible">
+        <Card className="overflow-visible shadow-xl shadow-black/10">
           <CardContent>
             {back[step] && (
               <Button variant="ghost" size="sm" className="mb-2 -ml-2" onClick={() => setStep(back[step]!)}>
