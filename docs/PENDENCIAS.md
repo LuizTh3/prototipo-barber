@@ -40,6 +40,8 @@ Para responder, escreva a decisão na coluna "Resposta" ou me diga no chat. Iten
 | P32 | 🟠 Alta | 5 | **Envio automático e programado** (ex.: lembrete na véspera, sem ninguém clicar). Exige a **API oficial do WhatsApp (Meta)**: conta Business verificada, modelos de mensagem aprovados pela Meta e cobrança por conversa (no Brasil, centavos por mensagem). | Hoje: modelo pronto e configurável, enviado **com um clique** pelo WhatsApp de quem está no painel (grátis), um a um ou pelo painel "Confirmações" do dia. O cliente confirma pelo link. | |
 | P33 | 🟡 Média | 1c | **De qual número sai a mensagem?** Do WhatsApp do celular/computador de quem clicou em "Enviar". | Assim. Recomendação: a barbearia usar um aparelho com o WhatsApp Business da loja no balcão. | |
 | P31 | 🟡 Média | 3 | **Índice do Firestore** para o aviso de atendimentos pendentes (status + data). Já está em `firebase/firestore.indexes.json`; precisa ser publicado com `npm run deploy:rules` ao criar o projeto real. | Planejado para a Fase 3. | |
+| P35 | 🟢 Baixa | 2 | **Fotos órfãs no Cloudinary.** Excluir um serviço/barbeiro (ou clicar em "Remover" foto) apaga só o link; o arquivo continua no Cloudinary. Trocar a foto **não** acumula (substitui o mesmo arquivo). | Aceitável no início: cada foto tem ~50–150 KB e o plano grátis tem 25 GB de créditos. Depois: endpoint no Worker que apaga a imagem ao excluir o cadastro. | |
+| P36 | 🟡 Média | 2 | **Fotos da demo (Barbearia Allah).** A demo não tem fotos; ficam as iniciais e o ícone. | Subir fotos pelo painel com a conta da demo (fotos com direito de uso: banco gratuito ou próprias). | |
 
 ---
 

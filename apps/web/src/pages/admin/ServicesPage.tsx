@@ -3,6 +3,7 @@ import { Clock, Pencil, Plus, Scissors, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
+import { ImageUpload } from '@/components/ImageUpload';
 import { EmptyState, FormField, listItemMotion, PageHeader, Spinner, TextField } from '@/components/common';
 import {
   AlertDialog,
@@ -22,6 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { services } from '@/data/tenantData';
+import { imageUrl } from '@/lib/images';
 import { centsToInput, parseBRL } from '@/lib/money';
 
 type Row = Service & { id: string };
@@ -70,6 +72,13 @@ export default function ServicesPage() {
               <motion.div key={s.id} layout {...listItemMotion}>
                 <Card size="sm" className={s.active ? '' : 'opacity-60'}>
                   <CardContent className="flex items-center gap-4">
+                    {s.imageUrl ? (
+                      <img src={imageUrl(s.imageUrl, 56)} alt="" className="size-14 shrink-0 rounded-lg object-cover" />
+                    ) : (
+                      <div className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                        <Scissors className="size-5" />
+                      </div>
+                    )}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <p className="truncate font-medium">{s.name}</p>
@@ -141,6 +150,10 @@ export default function ServicesPage() {
 
 function ServiceForm({ initial, nextOrder, onDone }: { initial: Row | null; nextOrder: number; onDone: () => void }) {
   const save = services.useSave();
+  const newId = services.useNewId();
+  const id = initial?.id ?? newId;
+  const [image, setImage] = useState(initial?.imageUrl);
+  const [uploading, setUploading] = useState(false);
   const [form, setForm] = useState({
     name: initial?.name ?? '',
     description: initial?.description ?? '',
@@ -165,14 +178,14 @@ function ServiceForm({ initial, nextOrder, onDone }: { initial: Row | null; next
       priceCents: priceCents ?? -1,
       active: form.active,
       order: initial?.order ?? nextOrder,
-      imageUrl: initial?.imageUrl,
+      imageUrl: image,
     });
     if (!parsed.success) {
       setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])));
       return;
     }
     save.mutate(
-      { id: initial?.id, data: parsed.data },
+      { id, data: parsed.data },
       {
         onSuccess: () => {
           toast.success(initial ? 'Serviço atualizado' : 'Serviço cadastrado');
@@ -188,6 +201,15 @@ function ServiceForm({ initial, nextOrder, onDone }: { initial: Row | null; next
       <DialogHeader>
         <DialogTitle>{initial ? 'Editar serviço' : 'Novo serviço'}</DialogTitle>
       </DialogHeader>
+      <ImageUpload
+        label="Foto do serviço"
+        hint="Aparece na página de agendamento."
+        shape="wide"
+        value={image}
+        onChange={setImage}
+        onBusyChange={setUploading}
+        target={{ kind: 'services', entityId: id }}
+      />
       <TextField label="Nome" name="name" value={form.name} onChange={set('name')} error={errors.name} autoFocus />
       <div className="grid grid-cols-2 gap-3">
         <TextField
@@ -222,7 +244,7 @@ function ServiceForm({ initial, nextOrder, onDone }: { initial: Row | null; next
         <Button type="button" variant="outline" onClick={onDone}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={save.isPending}>
+        <Button type="submit" disabled={save.isPending || uploading}>
           {save.isPending && <Spinner />} Salvar
         </Button>
       </DialogFooter>

@@ -13,6 +13,13 @@ service cloud.firestore {
     function onlyChanges(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
+    // Fotos só podem apontar para o Cloudinary (o upload é assinado pelo Worker).
+    function validImage(field) {
+      return !(field in request.resource.data)
+        || (request.resource.data[field] is string
+            && request.resource.data[field].size() <= 500
+            && request.resource.data[field].matches('https://res[.]cloudinary[.]com/.+'));
+    }
 
     // Índice slug -> tenantId. Público para leitura; só o Worker grava.
     match /slugs/{slug} {
@@ -33,6 +40,7 @@ service cloud.firestore {
       // Dono edita dados da loja, mas não plano, status, slug nem dono.
       allow update: if isOwner(t)
         && onlyChanges(['name', 'phone', 'address', 'logoUrl', 'timezone', 'bookingRules', 'theme', 'messageTemplates'])
+        && validImage('logoUrl')
         && (!('theme' in request.resource.data) || request.resource.data.theme in ['cobre', 'verde'])
         && (!('messageTemplates' in request.resource.data)
             || request.resource.data.messageTemplates.get('confirmation', '').size() <= 1000);
@@ -47,7 +55,8 @@ service cloud.firestore {
           && request.resource.data.durationMin >= 5
           && request.resource.data.priceCents is int
           && request.resource.data.priceCents >= 0
-          && request.resource.data.active is bool;
+          && request.resource.data.active is bool
+          && validImage('imageUrl');
         allow delete: if isOwner(t);
       }
 
@@ -61,7 +70,8 @@ service cloud.firestore {
           && request.resource.data.commissionPct is number
           && request.resource.data.commissionPct >= 0
           && request.resource.data.commissionPct <= 100
-          && request.resource.data.weekly is map;
+          && request.resource.data.weekly is map
+          && validImage('photoUrl');
         allow delete: if isOwner(t);
       }
 

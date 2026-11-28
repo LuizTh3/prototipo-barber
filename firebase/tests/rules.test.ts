@@ -70,6 +70,19 @@ describe('serviços', () => {
     assertFails(setDoc(doc(ownerB(), 'tenants/A/services/s5'), service)));
 });
 
+describe('fotos (Cloudinary)', () => {
+  const img = 'https://res.cloudinary.com/demo/image/upload/v1/nareguanorte/A/servicos/s1.webp';
+  it('dono grava foto do Cloudinary no serviço', () =>
+    assertSucceeds(setDoc(doc(ownerA(), 'tenants/A/services/s1'), { ...service, imageUrl: img })));
+  it('dono NÃO grava foto de outro site', () =>
+    assertFails(setDoc(doc(ownerA(), 'tenants/A/services/s1'), { ...service, imageUrl: 'https://evil.example/x.png' })));
+  it('dono grava logo do Cloudinary', () =>
+    assertSucceeds(updateDoc(doc(ownerA(), 'tenants/A'), { logoUrl: img.replace('servicos/s1', 'logo/logo') })));
+  it('dono NÃO grava logo de outro site', () =>
+    assertFails(updateDoc(doc(ownerA(), 'tenants/A'), { logoUrl: 'http://res.cloudinary.com.evil/x.png' })));
+  it('dono remove a logo', () => assertSucceeds(updateDoc(doc(ownerA(), 'tenants/A'), { logoUrl: deleteField() })));
+});
+
 describe('travas de horário (anti agendamento duplo)', () => {
   const lock = 'tenants/A/locks/p1_2026-11-28_1400';
   it('membro cria trava livre', () => assertSucceeds(setDoc(doc(barberA(), lock), { appointmentId: 'x' })));

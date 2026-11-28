@@ -14,9 +14,11 @@
     "USE_EMULATORS": "true",
     // Origens que podem chamar a API (separadas por vírgula).
     "ALLOWED_ORIGINS": "https://nareguanorte.pages.dev",
-    "CLOUDINARY_CLOUD_NAME": "",
-    "CLOUDINARY_API_KEY": "",
-    "CLOUDINARY_ROOT_FOLDER": "barber-saas"
+    // Cloudinary (Dashboard > Product environment). Cloud name e API key não são segredos.
+    "CLOUDINARY_CLOUD_NAME": "Root",
+    "CLOUDINARY_API_KEY": "851259218862268",
+    // Pasta separada da produção, para testes locais não misturarem com fotos reais.
+    "CLOUDINARY_ROOT_FOLDER": "nareguanorte-dev"
   },
 
   // ---------- Produção (npm run deploy:worker) ----------
@@ -29,9 +31,10 @@
         "USE_EMULATORS": "false",
         // Endereço do site no Cloudflare Pages (sem barra no final). Ao comprar o domínio, adicione-o separado por vírgula.
         "ALLOWED_ORIGINS": "https://nareguanorte.pages.dev",
-        "CLOUDINARY_CLOUD_NAME": "",
-        "CLOUDINARY_API_KEY": "",
-        "CLOUDINARY_ROOT_FOLDER": "barber-saas"
+        "CLOUDINARY_CLOUD_NAME": "Root",
+        "CLOUDINARY_API_KEY": "851259218862268",
+        // Fotos ficam em nareguanorte/<id-da-loja>/{logo,servicos,barbeiros}
+        "CLOUDINARY_ROOT_FOLDER": "nareguanorte"
       }
     }
   }
@@ -40,6 +43,6 @@
   //   Produção: npx wrangler secret put NOME --env production
   //   Local:    arquivo .dev.vars (veja .dev.vars.example)
   //   FIREBASE_SERVICE_ACCOUNT  JSON da service account do Firebase (obrigatório em produção)
-  //   CLOUDINARY_API_SECRET     segredo da API do Cloudinary (quando houver upload de imagens)
+  //   CLOUDINARY_API_SECRET     API secret do Cloudinary (upload de fotos)
   //   BOOTSTRAP_SECRET          não use em produção: o super admin é criado com `npm run make-admin -- --prod`
 }

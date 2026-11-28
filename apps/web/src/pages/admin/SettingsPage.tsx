@@ -9,7 +9,7 @@ import {
 import { MessageTemplateEditor } from './MessageTemplateEditor';
 import { Check } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ModeToggle, useAppearance } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -17,19 +17,24 @@ import { FormField, NativeSelect, PageHeader, Spinner, TextField } from '@/compo
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useTenant, useUpdateTenant } from '@/data/tenantData';
+import { ImageUpload } from '@/components/ImageUpload';
+import { useSetLogo, useTenant, useUpdateTenant } from '@/data/tenantData';
 
 export default function SettingsPage() {
   const { data: tenant } = useTenant();
   const update = useUpdateTenant();
+  const setLogo = useSetLogo();
   const [form, setForm] = useState({ name: '', phone: '', address: '' });
   const [rules, setRules] = useState<BookingRules>(DEFAULT_BOOKING_RULES);
   const [theme, setThemeChoice] = useState<ThemeName>('cobre');
   const [confirmationTpl, setConfirmationTpl] = useState('');
   const { setTheme } = useAppearance();
 
+  // Preenche o formulário só na primeira carga: salvar a logo atualiza o cache e não deve apagar o que foi digitado.
+  const loadedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!tenant) return;
+    if (!tenant || loadedFor.current === tenant.id) return;
+    loadedFor.current = tenant.id;
     setForm({ name: tenant.name, phone: tenant.phone ?? '', address: tenant.address ?? '' });
     setRules({ ...DEFAULT_BOOKING_RULES, ...tenant.bookingRules });
     setThemeChoice(tenant.theme ?? 'cobre');
@@ -85,6 +90,20 @@ export default function SettingsPage() {
           <CardDescription>Aparecem na página de agendamento.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <ImageUpload
+              label="Logo ou foto de perfil da loja"
+              hint="Salva na hora. Quadrada fica melhor."
+              value={tenant.logoUrl}
+              target={{ kind: 'logo' }}
+              onChange={(url) =>
+                setLogo.mutate(url, {
+                  onSuccess: () => toast.success(url ? 'Logo atualizada' : 'Logo removida'),
+                  onError: (err) => toast.error(err.message),
+                })
+              }
+            />
+          </div>
           <TextField label="Nome" name="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <TextField
             label="Telefone / WhatsApp"

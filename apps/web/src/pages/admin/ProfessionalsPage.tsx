@@ -10,6 +10,7 @@ import { Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
+import { ImageUpload } from '@/components/ImageUpload';
 import { EmptyState, FormField, listItemMotion, PageHeader, Spinner, TextField } from '@/components/common';
 import {
   AlertDialog,
@@ -21,7 +22,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -31,6 +32,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { professionals, services } from '@/data/tenantData';
+import { imageUrl } from '@/lib/images';
 import { WeeklyEditor } from './WeeklyEditor';
 
 type Row = Professional & { id: string };
@@ -87,6 +89,7 @@ export default function ProfessionalsPage() {
                 <Card className={p.active ? '' : 'opacity-60'}>
                   <CardContent className="flex items-start gap-3">
                     <Avatar className="size-11">
+                      {p.photoUrl && <AvatarImage src={imageUrl(p.photoUrl, 44)} alt="" />}
                       <AvatarFallback className="bg-primary/10 font-medium text-primary">{initials(p.name)}</AvatarFallback>
                     </Avatar>
                     <div className="min-w-0 flex-1">
@@ -170,6 +173,10 @@ function ProfessionalForm({
   onDone: () => void;
 }) {
   const save = professionals.useSave();
+  const newId = professionals.useNewId();
+  const id = initial?.id ?? newId;
+  const [photo, setPhoto] = useState(initial?.photoUrl);
+  const [uploading, setUploading] = useState(false);
   const [name, setName] = useState(initial?.name ?? '');
   const [commission, setCommission] = useState(String(initial?.commissionPct ?? 40));
   const [active, setActive] = useState(initial?.active ?? true);
@@ -186,7 +193,7 @@ function ProfessionalForm({
       commissionPct: Number(commission),
       weekly,
       order: initial?.order ?? nextOrder,
-      photoUrl: initial?.photoUrl,
+      photoUrl: photo,
     });
     if (!parsed.success) {
       const first = parsed.error.issues[0]!;
@@ -196,7 +203,7 @@ function ProfessionalForm({
     }
     setError(null);
     save.mutate(
-      { id: initial?.id, data: { ...parsed.data, ...(initial?.uid && { uid: initial.uid }) } },
+      { id, data: { ...parsed.data, ...(initial?.uid && { uid: initial.uid }) } },
       {
         onSuccess: () => {
           toast.success(initial ? 'Barbeiro atualizado' : 'Barbeiro cadastrado');
@@ -221,6 +228,15 @@ function ProfessionalForm({
         </TabsList>
 
         <TabsContent value="dados" className="grid gap-4 pt-3">
+          <ImageUpload
+            label="Foto de perfil"
+            hint="Ajuda o cliente a escolher o barbeiro."
+            value={photo}
+            onChange={setPhoto}
+            onBusyChange={setUploading}
+            target={{ kind: 'professionals', entityId: id }}
+            fallback={name.trim() ? <span className="text-lg font-medium text-primary">{initials(name)}</span> : undefined}
+          />
           <TextField label="Nome" name="name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
           <TextField
             label="Comissão (%)"
@@ -272,7 +288,7 @@ function ProfessionalForm({
         <Button type="button" variant="outline" onClick={onDone}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={save.isPending}>
+        <Button type="submit" disabled={save.isPending || uploading}>
           {save.isPending && <Spinner />} Salvar
         </Button>
       </DialogFooter>

@@ -92,6 +92,14 @@ app.get('/health', (c) =>
     emulators: c.env.USE_EMULATORS === 'true',
     serviceAccount: serviceAccountStatus(c.env.FIREBASE_SERVICE_ACCOUNT, c.env.FIREBASE_PROJECT_ID),
     allowedOrigins: c.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()),
+    // Só diz o que falta; nunca expõe os valores.
+    cloudinary: !c.env.CLOUDINARY_CLOUD_NAME
+      ? 'falta CLOUDINARY_CLOUD_NAME'
+      : !c.env.CLOUDINARY_API_KEY
+        ? 'falta CLOUDINARY_API_KEY'
+        : !c.env.CLOUDINARY_API_SECRET
+          ? 'falta o secret CLOUDINARY_API_SECRET'
+          : 'ok',
   }),
 );
 
@@ -189,16 +197,33 @@ app.post('/team/appointments/:id/link', requireAuth, requireMember, async (c) =>
   return c.json({ token, path: `/b/${tenant.slug}/agendamento/${id}?token=${token}` });
 });
 
-/** Assinatura para o front enviar imagem direto ao Cloudinary, sempre na pasta da própria loja. */
-app.post('/uploads/sign', requireAuth, requireMember, async (c) => {
-  const { kind } = signUploadSchema.parse(await c.req.json());
-  if (!c.env.CLOUDINARY_API_SECRET || !c.env.CLOUDINARY_CLOUD_NAME) {
-    throw new HTTPException(503, { message: 'Upload de imagens não configurado' });
+/** Pasta de cada tipo de imagem dentro da pasta da loja. */
+const UPLOAD_FOLDERS = { logo: 'logo', services: 'servicos', professionals: 'barbeiros' } as const;
+
+/**
+ * Assinatura para o front enviar imagem direto ao Cloudinary.
+ * O Worker fixa a pasta (sempre a da própria loja) e o nome do arquivo:
+ *   <raiz>/<tenantId>/logo/logo
+ *   <raiz>/<tenantId>/servicos/<serviceId>
+ *   <raiz>/<tenantId>/barbeiros/<professionalId>
+ * Com overwrite, trocar a foto substitui o arquivo em vez de acumular.
+ */
+app.post('/uploads/sign', requireAuth, requireOwner, async (c) => {
+  const { kind, entityId } = signUploadSchema.parse(await c.req.json());
+  const { CLOUDINARY_API_SECRET: secret, CLOUDINARY_CLOUD_NAME: cloudName, CLOUDINARY_API_KEY: apiKey } = c.env;
+  if (!secret || !cloudName || !apiKey) {
+    throw new HTTPException(503, { message: 'Upload de imagens não configurado no servidor' });
   }
-  const folder = `${c.env.CLOUDINARY_ROOT_FOLDER}/tenants/${c.get('user').tenantId}/${kind}`;
-  const timestamp = Math.floor(Date.now() / 1000);
-  const signature = await signCloudinaryParams({ folder, timestamp }, c.env.CLOUDINARY_API_SECRET);
-  return c.json({ cloudName: c.env.CLOUDINARY_CLOUD_NAME, apiKey: c.env.CLOUDINARY_API_KEY, folder, timestamp, signature });
+  const params = {
+    folder: `${c.env.CLOUDINARY_ROOT_FOLDER}/${c.get('user').tenantId}/${UPLOAD_FOLDERS[kind]}`,
+    public_id: kind === 'logo' ? 'logo' : entityId!,
+    overwrite: 'true',
+    invalidate: 'true',
+    allowed_formats: 'jpg,jpeg,png,webp,heic',
+    timestamp: Math.floor(Date.now() / 1000),
+  };
+  const signature = await signCloudinaryParams(params, secret);
+  return c.json({ cloudName, apiKey, params, signature });
 });
 
 // ---------- Página pública (com cache na borda) ----------

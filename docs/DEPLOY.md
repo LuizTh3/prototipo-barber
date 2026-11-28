@@ -110,11 +110,52 @@ O comando valida o arquivo antes de enviar. O secret vale na hora, sem novo depl
 Abra `https://barber-api-production.SUA-CONTA.workers.dev/health` no navegador. O esperado:
 
 ```json
-{ "ok": true, "project": "SEU_ID", "emulators": false, "serviceAccount": "ok", "allowedOrigins": ["https://SEU-PROJETO.pages.dev"] }
+{ "ok": true, "project": "SEU_ID", "emulators": false, "serviceAccount": "ok", "allowedOrigins": ["https://SEU-PROJETO.pages.dev"], "cloudinary": "ok" }
 ```
 
 - `serviceAccount` diferente de `"ok"` significa que o passo 2.5 falhou (o texto diz o motivo: vazio, JSON inválido ou de outro projeto).
 - `emulators: true` significa que o deploy saiu sem `--env production`.
+
+### 2.7 Fotos (Cloudinary)
+As fotos (logo da loja, barbeiros e serviços) vão direto do navegador para o Cloudinary. O Worker só **assina** o envio e decide a pasta, então ninguém consegue gravar fora da pasta da própria loja.
+
+Organização no Cloudinary (Media Library → Folders):
+
+```
+nareguanorte/
+  <id-da-loja>/
+    logo/logo
+    barbeiros/<id-do-barbeiro>
+    servicos/<id-do-servico>
+nareguanorte-dev/        ← testes locais (npm run dev:worker)
+```
+
+Trocar a foto substitui o arquivo (mesmo nome), sem acumular cópias.
+
+1. No **console.cloudinary.com**, abra **Settings (engrenagem) → API Keys**. Anote:
+   - o **Cloud name**, que aparece no topo da página;
+   - a **API Key**;
+   - o **API Secret** (clique no olho para ver). 🔒 É segredo: não vai em arquivo do repositório.
+2. Em `worker/wrangler.jsonc`, bloco `env → production → vars`, preencha:
+   ```jsonc
+   "CLOUDINARY_CLOUD_NAME": "seu-cloud-name",
+   "CLOUDINARY_API_KEY": "123456789012345",
+   ```
+   Esses dois não são segredos e podem ir para o Git.
+3. Guarde o secret e publique a API:
+   ```powershell
+   cd worker; npx wrangler secret put CLOUDINARY_API_SECRET --env production; cd ..
+   ```
+   ```powershell
+   npm run deploy:worker
+   ```
+   O `wrangler` pede o valor: **cole e tecle Enter** (não use `|` no PowerShell).
+4. Confira em `/health`: deve aparecer `"cloudinary": "ok"`. Se não, o texto diz o que falta.
+5. Publique também as regras: `npm run deploy:rules`. Elas só aceitam links de foto do `res.cloudinary.com`.
+
+**Para testar localmente:** preencha os mesmos dois campos no bloco `vars` de cima e coloque `CLOUDINARY_API_SECRET=...` em `worker/.dev.vars`. Reinicie o `npm run dev:worker`.
+
+> **Segurança (opcional, recomendado):** em **Settings → Upload → Upload presets**, confira se não há preset **Unsigned**. O sistema usa só envio assinado; um preset unsigned deixaria qualquer pessoa enviar arquivos para a sua conta.
 
 ---
 
@@ -245,6 +286,7 @@ Cada `git push` em outra branch gera um *preview* (`HASH.SEU-PROJETO.pages.dev`)
 - [ ] `npm run deploy:rules`
 - [ ] `wrangler.jsonc` (production) com `FIREBASE_PROJECT_ID` e `ALLOWED_ORIGINS`
 - [ ] `npm run deploy:worker` e secret `FIREBASE_SERVICE_ACCOUNT`; `/health` ok
+- [ ] Cloudinary: cloud name e API key no `wrangler.jsonc`, secret `CLOUDINARY_API_SECRET`; `/health` com `"cloudinary": "ok"`
 - [ ] Pages: build `npm run build -w @barber/web`, saída `apps/web/dist`, 7 variáveis
 - [ ] Domínio `pages.dev` autorizado no Firebase Auth
 - [ ] Conta criada e `npm run make-admin -- ... --prod ...`

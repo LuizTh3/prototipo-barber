@@ -16,7 +16,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { FullPageSpinner, Spinner, TextField } from '@/components/common';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { imageUrl } from '@/lib/images';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -161,7 +162,7 @@ function BookingFlow({ profile }: { profile: PublicProfile }) {
         <ModeToggle className="absolute top-3 right-3 bg-black/15 [&_button]:text-primary-foreground/80" />
         <div className="relative mx-auto flex max-w-xl items-center gap-4 px-4 pt-10 pb-16">
           {profile.logoUrl ? (
-            <img src={profile.logoUrl} alt="" className="size-16 rounded-2xl object-cover ring-2 ring-white/40" />
+            <img src={imageUrl(profile.logoUrl, 64)} alt="" className="size-16 rounded-2xl object-cover ring-2 ring-white/40" />
           ) : (
             <div className="flex size-16 items-center justify-center rounded-2xl bg-white/15">
               <Scissors className="size-7" />
@@ -251,6 +252,14 @@ function BookingFlow({ profile }: { profile: PublicProfile }) {
                                 )}
                               </AnimatePresence>
                             </span>
+                            {s.imageUrl && (
+                              <img
+                                src={imageUrl(s.imageUrl, 56)}
+                                alt=""
+                                loading="lazy"
+                                className="size-14 shrink-0 rounded-lg object-cover"
+                              />
+                            )}
                             <span className="min-w-0 flex-1">
                               <span className="block font-medium">{s.name}</span>
                               <span className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -367,6 +376,7 @@ function BookingFlow({ profile }: { profile: PublicProfile }) {
                           className="flex items-center gap-3 rounded-xl border p-3 text-left hover:border-primary/50"
                         >
                           <Avatar className="size-11">
+                            {p.photoUrl && <AvatarImage src={imageUrl(p.photoUrl, 44)} alt="" />}
                             <AvatarFallback className="bg-primary/10 font-medium text-primary">{initials(p.name)}</AvatarFallback>
                           </Avatar>
                           <span className="flex-1 font-medium">{p.name}</span>

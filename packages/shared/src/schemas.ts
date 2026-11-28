@@ -29,9 +29,16 @@ export const setRoleSchema = z.object({
 });
 export type SetRoleInput = z.infer<typeof setRoleSchema>;
 
-export const signUploadSchema = z.object({
-  kind: z.enum(['logo', 'services', 'professionals']),
-});
+export const signUploadSchema = z
+  .object({
+    kind: z.enum(['logo', 'services', 'professionals']),
+    /** ID do serviço ou barbeiro: vira o nome do arquivo, e a foto nova substitui a antiga. */
+    entityId: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,40}$/)
+      .optional(),
+  })
+  .refine((v) => v.kind === 'logo' || v.entityId, { message: 'Informe o entityId', path: ['entityId'] });
 export type SignUploadInput = z.infer<typeof signUploadSchema>;
 
 // ---------- Cadastros (Fase 1a) ----------

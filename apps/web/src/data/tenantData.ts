@@ -1,6 +1,7 @@
 import type { Professional, Service, Tenant, TimeOff } from '@barber/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
+import { useState } from 'react';
+import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
 import { useAuth } from '@/auth/AuthProvider';
 import { api } from '@/lib/api';
 import { db } from '@/lib/db';
@@ -49,6 +50,19 @@ export function useUpdateTenant() {
   });
 }
 
+/** Grava (ou remove, com undefined) a logo da loja na hora, fora do formulário de dados. */
+export function useSetLogo() {
+  const tenantId = useTenantId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (url: string | undefined) => updateDoc(doc(db, 'tenants', tenantId), { logoUrl: url ?? deleteField() }),
+    onSuccess: (_, url) => {
+      qc.setQueryData<Tenant & { id: string }>(['tenant', tenantId], (t) => t && { ...t, logoUrl: url });
+      purgePublicCache();
+    },
+  });
+}
+
 /** Hooks de leitura e escrita para uma subcoleção da barbearia. */
 function makeCollection<T extends object>(name: string, sort: (a: WithId<T>, b: WithId<T>) => number) {
   function useList() {
@@ -90,7 +104,14 @@ function makeCollection<T extends object>(name: string, sort: (a: WithId<T>, b: 
     });
   }
 
-  return { useList, useSave, useRemove };
+  /** Reserva um ID antes de salvar (a foto de um cadastro novo já sobe com o nome certo). */
+  function useNewId() {
+    const tenantId = useTenantId();
+    const [id] = useState(() => doc(collection(db, 'tenants', tenantId, name)).id);
+    return id;
+  }
+
+  return { useList, useSave, useRemove, useNewId };
 }
 
 export const services = makeCollection<Service>('services', (a, b) => a.order - b.order || a.name.localeCompare(b.name));
