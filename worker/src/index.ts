@@ -10,7 +10,7 @@ import {
   type Tenant,
   type TimeOff,
 } from '@barber/shared';
-import { booking } from './booking';
+import { booking, newLinkToken } from './booking';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
@@ -143,6 +143,28 @@ app.post('/team/role', requireAuth, requireOwner, async (c) => {
   ]);
   await setCustomClaims(c.env, target.uid, { ...target.claims, tenantId: me.tenantId, role: input.role });
   return c.json({ ok: true });
+});
+
+/**
+ * Link para o cliente ver/confirmar/remarcar um agendamento, gerado pela equipe
+ * (ex.: para a mensagem de confirmação no WhatsApp). Serve também para encaixes.
+ * Cada chamada cria um token novo; os anteriores continuam válidos (até 10 por agendamento).
+ */
+app.post('/team/appointments/:id/link', requireAuth, requireMember, async (c) => {
+  const tenantId = c.get('user').tenantId!;
+  const id = c.req.param('id');
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new HTTPException(404, { message: 'Agendamento não encontrado' });
+  const fs = new Firestore(c.env);
+  const path = `tenants/${tenantId}/appointments/${id}`;
+  const [appt, tenant] = await Promise.all([
+    fs.get<{ source: string; linkTokenHashes?: string[] }>(path),
+    fs.get<Tenant>(`tenants/${tenantId}`),
+  ]);
+  if (!appt || !tenant) throw new HTTPException(404, { message: 'Agendamento não encontrado' });
+  if (appt.source === 'block') throw new HTTPException(400, { message: 'Bloqueios não têm link' });
+  const { token, hash } = await newLinkToken();
+  await fs.commit([fs.merge(path, { linkTokenHashes: [...(appt.linkTokenHashes ?? []).slice(-9), hash] })]);
+  return c.json({ token, path: `/b/${tenant.slug}/agendamento/${id}?token=${token}` });
 });
 
 /** Assinatura para o front enviar imagem direto ao Cloudinary, sempre na pasta da própria loja. */

@@ -34,6 +34,12 @@ Para responder, escreva a decisão na coluna "Resposta" ou me diga no chat. Iten
 | P25 | 🟡 Média | 1d | **Telefone não é editável na ficha** (é o identificador). Se o cliente trocar de número, vira uma ficha nova. | Assim. Proposta futura: "mesclar fichas" (dono escolhe duas e o histórico é unido). | |
 | P26 | 🟡 Média | 1d | **Exclusão de dados (LGPD) com agendamentos futuros:** eles continuam na agenda, como "Cliente removido". | Assim, com o número de atendimentos afetados no aviso. Alternativa: cancelar os futuros automaticamente. | |
 | P27 | 🟢 Baixa | 1d | **Barbeiro vê a ficha dos clientes** (observações e histórico com valores). | Vê e edita observações; só o dono exclui. Alternativa: esconder os valores do histórico para o barbeiro. | |
+| P28 | 🟡 Média | 2 | **Comissão no Início é estimada** (faturamento do barbeiro × % atual do cadastro). Em Relatórios ela é exata: usa o % gravado em cada conclusão. Atendimentos concluídos antes desta versão não têm % gravado e usam o atual. | Assim, com o aviso "estimada" no Início. | |
+| P29 | 🟡 Média | 2 | **Limites do relatório:** até 366 dias e 5.000 atendimentos por geração. Cada geração lê todos os atendimentos do período (≈ 1.200 leituras num mês movimentado). | Assim. Se pesar na cota: relatórios longos passam a usar só os totais diários (mais baratos, sem filtro combinado). | |
+| P30 | 🟢 Baixa | 2 | **Comissão de serviços de terceiros/produtos e vale (adiantamento) do barbeiro.** Hoje a comissão é só % sobre atendimentos. | Fora do MVP. | |
+| P32 | 🟠 Alta | 5 | **Envio automático e programado** (ex.: lembrete na véspera, sem ninguém clicar). Exige a **API oficial do WhatsApp (Meta)**: conta Business verificada, modelos de mensagem aprovados pela Meta e cobrança por conversa (no Brasil, centavos por mensagem). | Hoje: modelo pronto e configurável, enviado **com um clique** pelo WhatsApp de quem está no painel (grátis), um a um ou pelo painel "Confirmações" do dia. O cliente confirma pelo link. | |
+| P33 | 🟡 Média | 1c | **De qual número sai a mensagem?** Do WhatsApp do celular/computador de quem clicou em "Enviar". | Assim. Recomendação: a barbearia usar um aparelho com o WhatsApp Business da loja no balcão. | |
+| P31 | 🟡 Média | 3 | **Índice do Firestore** para o aviso de atendimentos pendentes (status + data). Já está em `firebase/firestore.indexes.json`; precisa ser publicado com `npm run deploy:rules` ao criar o projeto real. | Planejado para a Fase 3. | |
 
 ---
 
@@ -41,9 +47,9 @@ Para responder, escreva a decisão na coluna "Resposta" ou me diga no chat. Iten
 
 | ID | Dúvida | Decisão | Data |
 |---|---|---|---|
-| P20 | Corrigir atendimento concluído por engano | Concluído, cancelado e "faltou" são finais. Na Fase 2: "estornar", só pelo dono, desfazendo os totais do dia e registrando quem fez e quando. | 28/11/2026 |
+| P20 | Corrigir atendimento concluído por engano | **Implementado (Fase 2):** "Estornar", só pelo dono, volta o atendimento para "Confirmado", desfaz os totais do dia e registra quem fez, quando e quanto. As regras conferem o valor retirado. | 28/11/2026 |
 | P21 | Encaixe fora do expediente | Permitido fora do expediente; nunca em cima de outro atendimento ou bloqueio. | 28/11/2026 |
-| P22 | Atendimento esquecido sem conclusão | Fica pendente na agenda; na Fase 2, aviso no Início com os atendimentos de dias anteriores sem conclusão. | 28/11/2026 |
+| P22 | Atendimento esquecido sem conclusão | **Implementado (Fase 2):** aviso no Início com a quantidade de atendimentos de dias anteriores sem conclusão, e botão "Resolver" que abre a agenda no dia. | 28/11/2026 |
 | P05 | Limite de agendamentos futuros por telefone | No máximo 2. Configurável pela loja em Configurações. | 28/11/2026 |
 | P08 | Base da comissão | Sobre o valor pago (com desconto). | 28/11/2026 |
 | P12 | Proteção contra robôs | Limite simples agora; Cloudflare Turnstile na Fase 3. | 28/11/2026 |

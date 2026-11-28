@@ -1,6 +1,7 @@
 import {
   coveringSlotKeys,
   lockId,
+  splitPaidByService,
   statsDocId,
   toMinutes,
   zonedToUtc,
@@ -14,8 +15,11 @@ import {
   arrayRemove,
   arrayUnion,
   collection,
+  deleteField,
   doc,
+  getDocs,
   increment,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -58,6 +62,50 @@ export function useAppointments(startDate: string, endDate: string) {
   }, [claims.tenantId, startDate, endDate]);
 
   return { data, error, isLoading: data === null && !error };
+}
+
+/**
+ * P22: atendimentos de dias anteriores que ficaram sem conclusão nem falta.
+ * Usa índice composto (status + date) declarado em firebase/firestore.indexes.json.
+ */
+export function usePendingPast(today: string) {
+  const { claims } = useAuth();
+  const [data, setData] = useState<AppointmentDoc[]>([]);
+  useEffect(() => {
+    if (!claims.tenantId || !today) return;
+    const q = query(
+      collection(db, 'tenants', claims.tenantId, 'appointments'),
+      where('status', 'in', ['scheduled', 'confirmed']),
+      where('date', '<', today),
+      orderBy('date', 'desc'),
+      limit(50),
+    );
+    return onSnapshot(
+      q,
+      (snap) =>
+        setData(
+          snap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<AppointmentDoc, 'id'>) }))
+            .filter((a) => a.source !== 'block'),
+        ),
+      () => setData([]),
+    );
+  }, [claims.tenantId, today]);
+  return data;
+}
+
+/** Leitura única (sem tempo real) de um período, para relatórios. */
+export async function fetchAppointments(tenantId: string, startDate: string, endDate: string): Promise<AppointmentDoc[]> {
+  const snap = await getDocs(
+    query(
+      collection(db, 'tenants', tenantId, 'appointments'),
+      where('date', '>=', startDate),
+      where('date', '<=', endDate),
+      orderBy('date'),
+      limit(5000),
+    ),
+  );
+  return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AppointmentDoc, 'id'>) }));
 }
 
 // ---------- Escritas ----------
@@ -186,7 +234,12 @@ function dropUpcoming(batch: WriteBatch, tenantId: string, a: AppointmentDoc, ex
 
 export async function confirmAppointment(tenantId: string, a: AppointmentDoc) {
   const batch = writeBatch(db);
-  batch.update(doc(db, ...base(tenantId), 'appointments', a.id), { status: 'confirmed', updatedAt: serverTimestamp() });
+  batch.update(doc(db, ...base(tenantId), 'appointments', a.id), {
+    status: 'confirmed',
+    confirmedBy: 'staff',
+    confirmedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
   await batch.commit();
 }
 
@@ -207,7 +260,13 @@ export async function cancelAppointment(tenantId: string, a: AppointmentDoc) {
  * Conclui o atendimento: registra o pagamento e soma nos totais do dia, no MESMO lote
  * (as regras conferem que o valor somado é igual ao pago).
  */
-export async function completeAppointment(tenantId: string, a: AppointmentDoc, paymentMethod: PaymentMethod, discountCents: number) {
+export async function completeAppointment(
+  tenantId: string,
+  a: AppointmentDoc,
+  paymentMethod: PaymentMethod,
+  discountCents: number,
+  commissionPct: number,
+) {
   const paidCents = Math.max(0, a.totalCents - discountCents);
   const batch = writeBatch(db);
   batch.update(doc(db, ...base(tenantId), 'appointments', a.id), {
@@ -215,33 +274,56 @@ export async function completeAppointment(tenantId: string, a: AppointmentDoc, p
     paidCents,
     discountCents,
     paymentMethod,
+    commissionPct,
     completedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
-
-  // Rateio do valor pago entre os serviços, proporcional ao preço de tabela (para o relatório por serviço).
-  const byService: Record<string, { count: ReturnType<typeof increment>; revenueCents: ReturnType<typeof increment> }> = {};
-  let distributed = 0;
-  a.services.forEach((s, i) => {
-    const share =
-      i === a.services.length - 1 ? paidCents - distributed : Math.round((paidCents * s.priceCents) / (a.totalCents || 1));
-    distributed += share;
-    byService[s.id] = { count: increment(1), revenueCents: increment(share) };
-  });
-
-  batch.set(
-    doc(db, ...base(tenantId), 'stats', statsDocId(a.date)),
-    {
-      revenueCents: increment(paidCents),
-      count: increment(1),
-      lastAppointmentId: a.id,
-      byProfessional: { [a.professionalId]: { count: increment(1), revenueCents: increment(paidCents) } },
-      byService,
-      byPayment: { [paymentMethod]: increment(paidCents) },
-    },
-    { merge: true },
-  );
+  batch.set(doc(db, ...base(tenantId), 'stats', statsDocId(a.date)), statsDelta(a, paidCents, paymentMethod, 1), { merge: true });
   dropUpcoming(batch, tenantId, a, { visits: increment(1), lastVisitAt: a.start });
+  await batch.commit();
+}
+
+/** Incrementos dos totais do dia; sign = 1 ao concluir, -1 ao estornar. */
+function statsDelta(a: AppointmentDoc, paidCents: number, paymentMethod: PaymentMethod, sign: 1 | -1) {
+  const byService = Object.fromEntries(
+    splitPaidByService(a, paidCents).map((s) => [s.id, { count: increment(sign), revenueCents: increment(sign * s.cents) }]),
+  );
+  return {
+    revenueCents: increment(sign * paidCents),
+    count: increment(sign),
+    lastAppointmentId: a.id,
+    byProfessional: { [a.professionalId]: { count: increment(sign), revenueCents: increment(sign * paidCents) } },
+    byService,
+    byPayment: { [paymentMethod]: increment(sign * paidCents) },
+  };
+}
+
+/**
+ * Estorno (só o dono): volta o atendimento para "confirmado" e desfaz os totais do dia,
+ * registrando quem fez e quanto. Depois pode ser concluído de novo com os valores certos.
+ */
+export async function reverseAppointment(tenantId: string, a: AppointmentDoc, uid: string) {
+  if (a.status !== 'completed' || a.paidCents === undefined || !a.paymentMethod) throw new Error('Só atendimentos concluídos podem ser estornados');
+  const batch = writeBatch(db);
+  batch.update(doc(db, ...base(tenantId), 'appointments', a.id), {
+    status: 'confirmed',
+    paidCents: deleteField(),
+    discountCents: deleteField(),
+    paymentMethod: deleteField(),
+    commissionPct: deleteField(),
+    completedAt: deleteField(),
+    reversals: [
+      ...(a.reversals ?? []),
+      { by: uid, at: new Date().toISOString(), paidCents: a.paidCents, paymentMethod: a.paymentMethod },
+    ],
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(doc(db, ...base(tenantId), 'stats', statsDocId(a.date)), statsDelta(a, a.paidCents, a.paymentMethod, -1), {
+    merge: true,
+  });
+  if (a.clientId) {
+    batch.set(doc(db, ...base(tenantId), 'clients', a.clientId), { visits: increment(-1) }, { merge: true });
+  }
   await batch.commit();
 }
 

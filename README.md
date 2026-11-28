@@ -57,9 +57,10 @@ Os emuladores guardam tudo só na memória. Ao encerrá-los, as contas somem e e
 |---|---|---|
 | `/b/{slug}` | Cliente | Agendamento: serviço(s) → dia e horário → barbeiro → nome e telefone |
 | `/b/{slug}/agendamento/{id}?token=...` | Cliente | Ver, cancelar ou remarcar (link entregue na confirmação) |
-| `/admin` | Dono e barbeiro | Início: agenda de hoje e, para o dono, faturamento do dia |
+| `/admin` | Dono e barbeiro | Início: agenda de hoje, aviso de pendentes e, para o dono, indicadores por período (faturamento, ticket, faltas, por barbeiro, serviço, pagamento e dia da semana) |
+| `/admin/relatorios` | Dono | Relatórios por período com filtros (barbeiro, serviço, pagamento, situação), comissões e exportação em Excel, PDF e CSV |
 | `/admin/clientes` | Dono e barbeiro | Clientes: busca, ficha com histórico, gasto total, observações e exclusão de dados (LGPD, só o dono) |
-| `/admin/agenda` | Dono e barbeiro | Agenda dia/semana em tempo real: encaixe, bloqueio, confirmar, concluir (pagamento), faltou, cancelar |
+| `/admin/agenda` | Dono e barbeiro | Agenda dia/semana em tempo real: encaixe, bloqueio, confirmar, concluir (pagamento), faltou, cancelar e **enviar confirmação pelo WhatsApp** (um a um ou pelo painel "Confirmações" do dia). O modelo da mensagem fica em Configurações |
 | `/admin/servicos`, `/barbeiros`, `/folgas`, `/configuracoes`, `/acessos` | Dono | Cadastros, horários, folgas, tema e regras do agendamento |
 | `/plataforma` | Super admin | Criar barbearias |
 
@@ -78,6 +79,7 @@ Os emuladores guardam tudo só na memória. Ao encerrá-los, as contas somem e e
 | `npm run test:rules` | Testes das Security Rules no emulador |
 | `npm run build` | Build do front-end |
 | `npm run deploy:rules` | Publica regras e índices no Firebase |
+| `npm run seed -- {slug}` | Gera 60 dias de atendimentos fictícios (+7 futuros) na barbearia, só nos emuladores. `--days 90` muda o período; `--clear` remove tudo o que o seed criou e recalcula os totais |
 
 ## Produção (quando for publicar)
 

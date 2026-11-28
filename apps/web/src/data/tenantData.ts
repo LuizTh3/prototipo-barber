@@ -40,7 +40,7 @@ export function useUpdateTenant() {
   const tenantId = useTenantId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: Partial<Pick<Tenant, 'name' | 'phone' | 'address' | 'bookingRules' | 'logoUrl' | 'theme'>>) =>
+    mutationFn: (data: Partial<Pick<Tenant, 'name' | 'phone' | 'address' | 'bookingRules' | 'logoUrl' | 'theme' | 'messageTemplates'>>) =>
       updateDoc(doc(db, 'tenants', tenantId), clean(data)),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['tenant', tenantId] });

@@ -58,6 +58,8 @@ export interface Tenant {
   logoUrl?: string;
   plan: 'free';
   status: TenantStatus;
+  /** Modelos de mensagem personalizados (vazio = padrão). */
+  messageTemplates?: { confirmation?: string };
   bookingRules: BookingRules;
   ownerUid: string;
 }
@@ -146,7 +148,15 @@ export interface Appointment {
   discountCents?: number;
   paidCents?: number;
   paymentMethod?: PaymentMethod;
+  /** % de comissão do barbeiro no momento da conclusão (não muda se o cadastro mudar depois). */
+  commissionPct?: number;
   canceledBy?: 'client' | 'staff';
+  /** Quem confirmou a presença (o próprio cliente pelo link, ou a equipe). */
+  confirmedBy?: 'client' | 'staff';
+  /** Última vez que a equipe abriu o WhatsApp com a mensagem de confirmação. */
+  confirmationSentAt?: string;
+  /** Estornos feitos pelo dono (auditoria). */
+  reversals?: { by: string; at: string; paidCents: number; paymentMethod?: PaymentMethod }[];
 }
 
 /** Cliente da barbearia (tenants/{t}/clients/{telefone só dígitos}). */

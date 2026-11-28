@@ -9,7 +9,9 @@ import {
 } from '@barber/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Ban, Check, CheckCheck, Clock, Contact, MessageCircle, Phone, Scissors, User, UserX } from 'lucide-react';
+import type { Tenant } from '@barber/shared';
+import { sendConfirmation } from '@/lib/confirmation';
+import { Ban, Check, CheckCheck, Clock, Contact, Send, Undo2, MessageCircle, Phone, Scissors, User, UserX } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -33,8 +35,10 @@ import {
   completeAppointment,
   confirmAppointment,
   markNoShow,
+  reverseAppointment,
   type AppointmentDoc,
 } from '@/data/agenda';
+import { useAuth } from '@/auth/AuthProvider';
 import { parseBRL } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
@@ -43,15 +47,21 @@ const SOURCE_LABEL = { online: 'Agendado online', walk_in: 'Encaixe', block: 'Bl
 interface Props {
   appointment: AppointmentDoc | null;
   tenantId: string;
+  /** Necessário para montar a mensagem de confirmação (nome, endereço, modelo). */
+  tenant?: Tenant & { id: string };
+  /** % de comissão atual do barbeiro do atendimento (gravada na conclusão). */
+  commissionPct: number;
   onClose: () => void;
 }
 
-/** Detalhes de um atendimento e as ações possíveis (confirmar, concluir, faltou, cancelar). */
-export function AppointmentSheet({ appointment: a, tenantId, onClose }: Props) {
+/** Detalhes de um atendimento e as ações possíveis (confirmar, concluir, faltou, cancelar, estornar). */
+export function AppointmentSheet({ appointment: a, tenantId, tenant, commissionPct, onClose }: Props) {
   const [mode, setMode] = useState<'view' | 'pay'>('view');
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmReverse, setConfirmReverse] = useState(false);
   const queryClient = useQueryClient();
+  const { user, claims } = useAuth();
 
   useEffect(() => setMode('view'), [a?.id]);
 
@@ -124,6 +134,17 @@ export function AppointmentSheet({ appointment: a, tenantId, onClose }: Props) {
                     )}
                   </p>
                 )}
+                <ConfirmationStatus a={a} />
+                {open && a.clientSnapshot.phone && tenant && (
+                  <Button
+                    variant="outline"
+                    disabled={busy !== null}
+                    onClick={() => run('send', () => sendConfirmation(tenant, a), 'WhatsApp aberto com a mensagem pronta')}
+                  >
+                    {busy === 'send' ? <Spinner /> : <Send />}
+                    {a.confirmationSentAt ? 'Reenviar confirmação (WhatsApp)' : 'Enviar confirmação (WhatsApp)'}
+                  </Button>
+                )}
                 {a.clientId && (
                   <Button variant="link" className="h-auto justify-self-start p-0" render={<Link to={`/admin/clientes?id=${a.clientId}`} />}>
                     <Contact /> Ver ficha do cliente
@@ -135,6 +156,18 @@ export function AppointmentSheet({ appointment: a, tenantId, onClose }: Props) {
                     Pago {formatBRL(a.paidCents ?? 0)} no {PAYMENT_LABELS[a.paymentMethod]}
                     {(a.discountCents ?? 0) > 0 && ` (desconto de ${formatBRL(a.discountCents!)})`}
                   </p>
+                )}
+                {(a.reversals?.length ?? 0) > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Estornado {a.reversals!.length}× (último:{' '}
+                    {new Date(a.reversals!.at(-1)!.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })},{' '}
+                    {formatBRL(a.reversals!.at(-1)!.paidCents)})
+                  </p>
+                )}
+                {a.status === 'completed' && claims.role === 'owner' && (
+                  <Button variant="ghost" size="sm" className="justify-self-start text-destructive" onClick={() => setConfirmReverse(true)}>
+                    <Undo2 /> Estornar (corrigir pagamento)
+                  </Button>
                 )}
 
                 {open && (
@@ -180,7 +213,7 @@ export function AppointmentSheet({ appointment: a, tenantId, onClose }: Props) {
                   busy={busy === 'pay'}
                   onBack={() => setMode('view')}
                   onConfirm={(method, discount) =>
-                    run('pay', () => completeAppointment(tenantId, a, method, discount), 'Atendimento concluído').then(() =>
+                    run('pay', () => completeAppointment(tenantId, a, method, discount, commissionPct), 'Atendimento concluído').then(() =>
                       setMode('view'),
                     )
                   }
@@ -190,6 +223,31 @@ export function AppointmentSheet({ appointment: a, tenantId, onClose }: Props) {
           </AnimatePresence>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={confirmReverse} onOpenChange={setConfirmReverse}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Estornar este atendimento?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {formatBRL(a.paidCents ?? 0)} sai do faturamento do dia e o atendimento volta para “Confirmado”, para ser concluído
+              de novo com os valores certos ou cancelado. O estorno fica registrado com seu nome e horário.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Voltar</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() =>
+                run('reverse', () => reverseAppointment(tenantId, a, user!.uid), 'Atendimento estornado').then(() =>
+                  setConfirmReverse(false),
+                )
+              }
+            >
+              {busy === 'reverse' && <Spinner />} Estornar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
         <AlertDialogContent>
@@ -220,6 +278,31 @@ export function AppointmentSheet({ appointment: a, tenantId, onClose }: Props) {
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+/** Situação da confirmação: mensagem enviada e/ou presença confirmada (e por quem). */
+export function ConfirmationStatus({ a, compact }: { a: AppointmentDoc; compact?: boolean }) {
+  if (a.source === 'block') return null;
+  const sent = a.confirmationSentAt
+    ? new Date(a.confirmationSentAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+    : null;
+  const confirmed = a.status === 'confirmed';
+  if (!sent && !confirmed) return compact ? <span className="text-xs text-muted-foreground">Não enviada</span> : null;
+  return (
+    <p className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 text-xs', !compact && 'rounded-lg bg-muted p-2')}>
+      {confirmed && (
+        <span className="flex items-center gap-1 font-medium text-positive">
+          <CheckCheck className="size-3.5" />
+          {a.confirmedBy === 'client' ? 'Cliente confirmou' : 'Confirmado'}
+        </span>
+      )}
+      {sent && (
+        <span className="flex items-center gap-1 text-muted-foreground">
+          <Send className="size-3" /> Mensagem enviada {sent}
+        </span>
+      )}
+    </p>
   );
 }
 

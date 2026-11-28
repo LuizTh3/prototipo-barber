@@ -35,7 +35,17 @@ interface ClientDoc {
   upcoming?: { id: string; start: string }[];
 }
 
-type StoredAppointment = Appointment & { cancelTokenHash: string };
+/**
+ * cancelTokenHash: link entregue ao cliente no agendamento online.
+ * linkTokenHashes: links gerados pela equipe (ex.: mensagem de confirmação no WhatsApp),
+ * inclusive para encaixes. Guardamos só o hash; o token só existe no link.
+ */
+type StoredAppointment = Appointment & { cancelTokenHash?: string; linkTokenHashes?: string[] };
+
+export async function newLinkToken() {
+  const token = randomToken();
+  return { token, hash: await sha256(token) };
+}
 
 function assertId(...ids: string[]) {
   if (!ids.every((id) => ID_RE.test(id))) throw new HTTPException(404, { message: 'Não encontrado' });
@@ -213,7 +223,8 @@ booking.post('/t/:tenantId/bookings', async (c) => {
 async function loadByToken(fs: Firestore, tenantId: string, appointmentId: string, token: string) {
   assertId(tenantId, appointmentId);
   const appt = await fs.get<StoredAppointment>(`tenants/${tenantId}/appointments/${appointmentId}`);
-  if (!appt || appt.cancelTokenHash !== (await sha256(token))) {
+  const hash = await sha256(token);
+  if (!appt || appt.source === 'block' || (appt.cancelTokenHash !== hash && !(appt.linkTokenHashes ?? []).includes(hash))) {
     throw new HTTPException(404, { message: 'Agendamento não encontrado' });
   }
   return appt;
@@ -227,11 +238,26 @@ booking.get('/t/:tenantId/bookings/:id', async (c) => {
     loadByToken(fs, tenantId, c.req.param('id'), token),
     loadActiveTenant(fs, tenantId),
   ]);
-  const { cancelTokenHash: _omit, clientId: _c, slotKeys: _s, ...publicData } = appt;
+  // Só o que o cliente precisa ver (sem hashes, comissão, estornos etc.)
+  const publicData = {
+    professionalName: appt.professionalName,
+    clientSnapshot: { name: appt.clientSnapshot.name, phone: '' },
+    services: appt.services,
+    date: appt.date,
+    startMin: appt.startMin,
+    endMin: appt.endMin,
+    start: appt.start,
+    end: appt.end,
+    status: appt.status,
+    totalCents: appt.totalCents,
+    source: appt.source,
+    confirmedBy: appt.confirmedBy,
+  };
   const cancelDeadline = new Date(new Date(appt.start).getTime() - tenant.bookingRules.cancelUntilMin * 60_000);
   return c.json(
     {
       ...publicData,
+      canConfirm: appt.status === 'scheduled' && Date.now() < new Date(appt.start).getTime(),
       tenant: { name: tenant.name, phone: tenant.phone, address: tenant.address, slug: tenant.slug, timezone: tenant.timezone, theme: tenant.theme ?? 'cobre' },
       canCancel: (appt.status === 'scheduled' || appt.status === 'confirmed') && Date.now() <= cancelDeadline.getTime(),
       cancelDeadline: cancelDeadline.toISOString(),
@@ -239,6 +265,25 @@ booking.get('/t/:tenantId/bookings/:id', async (c) => {
     200,
     { 'Cache-Control': 'no-store' },
   );
+});
+
+/** O cliente confirma a presença pelo link (ex.: recebido na mensagem do WhatsApp). */
+booking.post('/t/:tenantId/bookings/:id/confirm', async (c) => {
+  const fs = new Firestore(c.env);
+  const tenantId = c.req.param('tenantId');
+  const appointmentId = c.req.param('id');
+  const { token } = cancelBookingSchema.parse(await c.req.json());
+  const appt = await loadByToken(fs, tenantId, appointmentId, token);
+  if (appt.status === 'confirmed') return c.json({ ok: true, already: true });
+  if (appt.status !== 'scheduled') throw new HTTPException(409, { message: 'Este agendamento não pode mais ser confirmado' });
+  if (Date.now() >= new Date(appt.start).getTime()) throw new HTTPException(409, { message: 'O horário já passou' });
+  await fs.commit([
+    fs.merge(`tenants/${tenantId}/appointments/${appointmentId}`, { status: 'confirmed', confirmedBy: 'client' }, [
+      'confirmedAt',
+      'updatedAt',
+    ]),
+  ]);
+  return c.json({ ok: true });
 });
 
 booking.post('/t/:tenantId/bookings/:id/cancel', async (c) => {

@@ -1,6 +1,7 @@
 import { addDays, nowInTz, weekdayOf, WEEKDAYS } from '@barber/shared';
-import { CalendarDays, ChevronLeft, ChevronRight, Lock, Plus } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Lock, MessageCircle, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { NativeSelect, PageHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +11,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAppointments, type AppointmentDoc } from '@/data/agenda';
 import { professionals, services, timeOffs, useTenant } from '@/data/tenantData';
 import { AppointmentSheet } from './AppointmentSheet';
+import { ConfirmationsDialog } from './ConfirmationsDialog';
 import { DayGrid } from './DayGrid';
 import { NewEntryDialog, type NewEntryDraft } from './NewEntryDialog';
 import { WeekList } from './WeekList';
@@ -29,11 +31,14 @@ export default function AgendaPage() {
   const today = nowInTz(tz).date;
 
   const [view, setView] = useState<'day' | 'week'>('day');
-  const [date, setDate] = useState(today);
+  const [params] = useSearchParams();
+  // ?data=AAAA-MM-DD abre a agenda num dia específico (ex.: link "Resolver" do Início)
+  const [date, setDate] = useState(() => (/^\d{4}-\d{2}-\d{2}$/.test(params.get('data') ?? '') ? params.get('data')! : today));
   const [proFilter, setProFilter] = useState('');
   const [showCanceled, setShowCanceled] = useState(false);
   const [selected, setSelected] = useState<AppointmentDoc | null>(null);
   const [draft, setDraft] = useState<NewEntryDraft | null>(null);
+  const [confirmationsOpen, setConfirmationsOpen] = useState(false);
 
   const range = view === 'day' ? { start: date, end: date } : { start: weekStart(date), end: addDays(weekStart(date), 6) };
   const appts = useAppointments(range.start, range.end);
@@ -63,7 +68,10 @@ export default function AgendaPage() {
         title="Agenda"
         description={view === 'day' ? longDate(date) : `Semana de ${longDate(range.start)}`}
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setConfirmationsOpen(true)}>
+              <MessageCircle /> Confirmações
+            </Button>
             <Button variant="outline" onClick={() => setDraft({ kind: 'block', date, professionalId: visiblePros[0]?.id })}>
               <Lock /> Bloquear
             </Button>
@@ -140,8 +148,14 @@ export default function AgendaPage() {
       <AppointmentSheet
         appointment={selectedLive}
         tenantId={tenant?.id ?? ''}
+        tenant={tenant}
+        commissionPct={pros.data?.find((p) => p.id === selectedLive?.professionalId)?.commissionPct ?? 0}
         onClose={() => setSelected(null)}
       />
+
+      {tenant && (
+        <ConfirmationsDialog open={confirmationsOpen} onClose={() => setConfirmationsOpen(false)} tenant={tenant} today={today} />
+      )}
 
       {tenant && (
         <NewEntryDialog

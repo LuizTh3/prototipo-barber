@@ -1,4 +1,12 @@
-import { DEFAULT_BOOKING_RULES, tenantProfileSchema, THEMES, type BookingRules, type ThemeName } from '@barber/shared';
+import {
+  DEFAULT_BOOKING_RULES,
+  DEFAULT_CONFIRMATION_TEMPLATE,
+  tenantProfileSchema,
+  THEMES,
+  type BookingRules,
+  type ThemeName,
+} from '@barber/shared';
+import { MessageTemplateEditor } from './MessageTemplateEditor';
 import { Check } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -17,6 +25,7 @@ export default function SettingsPage() {
   const [form, setForm] = useState({ name: '', phone: '', address: '' });
   const [rules, setRules] = useState<BookingRules>(DEFAULT_BOOKING_RULES);
   const [theme, setThemeChoice] = useState<ThemeName>('cobre');
+  const [confirmationTpl, setConfirmationTpl] = useState('');
   const { setTheme } = useAppearance();
 
   useEffect(() => {
@@ -24,6 +33,7 @@ export default function SettingsPage() {
     setForm({ name: tenant.name, phone: tenant.phone ?? '', address: tenant.address ?? '' });
     setRules({ ...DEFAULT_BOOKING_RULES, ...tenant.bookingRules });
     setThemeChoice(tenant.theme ?? 'cobre');
+    setConfirmationTpl(tenant.messageTemplates?.confirmation ?? '');
   }, [tenant]);
 
   // Pré-visualização ao vivo; ao sair sem salvar, volta ao tema salvo.
@@ -45,6 +55,10 @@ export default function SettingsPage() {
       address: form.address || undefined,
       theme,
       bookingRules: rules,
+      // Vazio = modelo padrão (assim melhorias no padrão chegam a quem não personalizou)
+      messageTemplates: {
+        confirmation: confirmationTpl === DEFAULT_CONFIRMATION_TEMPLATE ? '' : confirmationTpl,
+      },
     });
     if (!parsed.success) return toast.error(parsed.error.issues[0]!.message);
     update.mutate(parsed.data, {
@@ -125,6 +139,19 @@ export default function SettingsPage() {
             );
           })}
           <ModeToggle />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Mensagem de confirmação</CardTitle>
+          <CardDescription>
+            Enviada pelo WhatsApp a partir da agenda. Os dados de cada atendimento entram sozinhos; o cliente confirma a presença
+            pelo link.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <MessageTemplateEditor value={confirmationTpl} onChange={setConfirmationTpl} shop={{ name: form.name || tenant.name, address: form.address }} />
         </CardContent>
       </Card>
 

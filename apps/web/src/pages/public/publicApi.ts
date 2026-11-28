@@ -29,6 +29,7 @@ export interface PublicProfile {
 export interface BookingDetails extends Omit<Appointment, 'clientId' | 'slotKeys'> {
   tenant: { name: string; phone?: string; address?: string; slug: string; timezone: string; theme: ThemeName };
   canCancel: boolean;
+  canConfirm: boolean;
   cancelDeadline: string;
 }
 

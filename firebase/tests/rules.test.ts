@@ -4,7 +4,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, increment, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { deleteDoc, deleteField, doc, getDoc, increment, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
@@ -106,6 +106,8 @@ describe('agenda interna', () => {
   });
   it('equipe NÃO cria agendamento "online" (só o Worker)', () =>
     assertFails(setDoc(doc(barberA(), 'tenants/A/appointments/x'), { ...walkIn, source: 'online' })));
+  it('registra envio da mensagem de confirmação', () =>
+    assertSucceeds(updateDoc(doc(barberA(), appt), { confirmationSentAt: '2026-11-28T10:00:00Z' })));
   it('confirma e cancela', async () => {
     await assertSucceeds(updateDoc(doc(barberA(), appt), { status: 'confirmed' }));
     await assertSucceeds(updateDoc(doc(barberA(), appt), { status: 'canceled', canceledBy: 'staff' }));
@@ -146,6 +148,48 @@ describe('agenda interna', () => {
   });
 
   it('barbeiro NÃO lê os totais (só o dono)', () => assertFails(getDoc(doc(barberA(), stats))));
+
+  describe('estorno (P20)', () => {
+    async function complete() {
+      const db = barberA();
+      const b = writeBatch(db);
+      b.update(doc(db, appt), { status: 'completed', paidCents: 4000, paymentMethod: 'pix', commissionPct: 40 });
+      b.set(doc(db, stats), { revenueCents: increment(4000), count: increment(1), lastAppointmentId: 'a2' }, { merge: true });
+      await b.commit();
+    }
+    const reversal = (uid: string, paid = 4000) => ({
+      status: 'confirmed',
+      paidCents: deleteField(),
+      paymentMethod: deleteField(),
+      discountCents: deleteField(),
+      reversals: [{ by: uid, paidCents: paid, at: '2026-11-28T10:00:00Z' }],
+    });
+
+    it('dono estorna e os totais voltam', async () => {
+      await complete();
+      const db = ownerA();
+      const b = writeBatch(db);
+      b.update(doc(db, appt), reversal('ownerA'));
+      b.set(doc(db, stats), { revenueCents: increment(-4000), count: increment(-1), lastAppointmentId: 'a2' }, { merge: true });
+      await assertSucceeds(b.commit());
+    });
+    it('barbeiro NÃO estorna', async () => {
+      await complete();
+      await assertFails(updateDoc(doc(barberA(), appt), reversal('barberA')));
+    });
+    it('estorno que tira valor errado dos totais é recusado', async () => {
+      await complete();
+      const db = ownerA();
+      const b = writeBatch(db);
+      b.update(doc(db, appt), reversal('ownerA'));
+      b.set(doc(db, stats), { revenueCents: increment(-100), count: increment(-1), lastAppointmentId: 'a2' }, { merge: true });
+      await assertFails(b.commit());
+    });
+    it('estorno precisa registrar quem fez', async () => {
+      await complete();
+      await assertFails(updateDoc(doc(ownerA(), appt), reversal('outra-pessoa')));
+    });
+  });
 });
 
 describe('clientes (LGPD)', () => {
@@ -197,6 +241,12 @@ describe('barbeiros e folgas', () => {
     ));
   it('dono escolhe tema válido', () => assertSucceeds(updateDoc(doc(ownerA(), 'tenants/A'), { theme: 'verde' })));
   it('tema inexistente é recusado', () => assertFails(updateDoc(doc(ownerA(), 'tenants/A'), { theme: 'rosa' })));
+  it('dono salva modelo de mensagem', () =>
+    assertSucceeds(updateDoc(doc(ownerA(), 'tenants/A'), { messageTemplates: { confirmation: 'Olá {cliente}' } })));
+  it('modelo de mensagem gigante é recusado', () =>
+    assertFails(updateDoc(doc(ownerA(), 'tenants/A'), { messageTemplates: { confirmation: 'x'.repeat(1001) } })));
+  it('barbeiro NÃO altera o modelo de mensagem', () =>
+    assertFails(updateDoc(doc(barberA(), 'tenants/A'), { messageTemplates: { confirmation: 'oi' } })));
   it('dono atualiza regras de agendamento', () =>
     assertSucceeds(updateDoc(doc(ownerA(), 'tenants/A'), { bookingRules: { slotStepMin: 30 } })));
 });

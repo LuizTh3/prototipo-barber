@@ -1,6 +1,6 @@
 import { capitalize, formatBRL, fromMinutes } from '@barber/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { CalendarX, Clock, MapPin, Scissors, User } from 'lucide-react';
+import { CalendarX, CheckCheck, Clock, MapPin, Scissors, User } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -67,6 +67,18 @@ export default function ManageBookingPage() {
     onError: (err) => toast.error(err.message),
   });
 
+  const confirmPresence = useMutation({
+    mutationFn: () =>
+      api(`/public/t/${profile.data!.tenantId}/bookings/${appointmentId}/confirm`, {
+        method: 'POST',
+        body: JSON.stringify({ token }),
+      }),
+    onSuccess: async () => {
+      await details.refetch();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   if (profile.isLoading || details.isLoading) return <FullPageSpinner />;
   if (details.error || !details.data) {
     return (
@@ -79,7 +91,16 @@ export default function ManageBookingPage() {
     );
   }
 
-  return <BookingView a={details.data} slug={slug} confirm={confirm} setConfirm={setConfirm} cancel={cancel} />;
+  return (
+    <BookingView
+      a={details.data}
+      slug={slug}
+      confirm={confirm}
+      setConfirm={setConfirm}
+      cancel={cancel}
+      confirmPresence={confirmPresence}
+    />
+  );
 }
 
 function BookingView({
@@ -88,12 +109,14 @@ function BookingView({
   confirm,
   setConfirm,
   cancel,
+  confirmPresence,
 }: {
   a: BookingDetails;
   slug: string;
   confirm: 'cancel' | 'reschedule' | null;
   setConfirm: (c: 'cancel' | 'reschedule' | null) => void;
   cancel: { mutate: () => void; isPending: boolean };
+  confirmPresence: { mutate: () => void; isPending: boolean; isSuccess: boolean };
 }) {
   useTenantTheme(a.tenant.theme);
   const status = STATUS[a.status] ?? STATUS.scheduled!;
@@ -128,6 +151,23 @@ function BookingView({
               <p className="flex items-center gap-2 text-muted-foreground">
                 <MapPin className="size-4" /> {a.tenant.address}
               </p>
+            )}
+
+            {a.canConfirm && (
+              <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-3 grid gap-2">
+                <Button size="lg" onClick={() => confirmPresence.mutate()} disabled={confirmPresence.isPending}>
+                  {confirmPresence.isPending ? <Spinner /> : <CheckCheck />} Confirmar presença
+                </Button>
+              </motion.div>
+            )}
+            {a.status === 'confirmed' && (
+              <motion.p
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="mt-3 flex items-center justify-center gap-2 rounded-lg bg-positive-bg p-3 font-medium text-positive"
+              >
+                <CheckCheck className="size-5" /> Presença confirmada. Até lá!
+              </motion.p>
             )}
 
             {a.canCancel ? (

@@ -32,8 +32,10 @@ service cloud.firestore {
       allow create, delete: if false; // só o Worker
       // Dono edita dados da loja, mas não plano, status, slug nem dono.
       allow update: if isOwner(t)
-        && onlyChanges(['name', 'phone', 'address', 'logoUrl', 'timezone', 'bookingRules', 'theme'])
-        && (!('theme' in request.resource.data) || request.resource.data.theme in ['cobre', 'verde']);
+        && onlyChanges(['name', 'phone', 'address', 'logoUrl', 'timezone', 'bookingRules', 'theme', 'messageTemplates'])
+        && (!('theme' in request.resource.data) || request.resource.data.theme in ['cobre', 'verde'])
+        && (!('messageTemplates' in request.resource.data)
+            || request.resource.data.messageTemplates.get('confirmation', '').size() <= 1000);
 
       // Catálogo: leitura pública (a página pública usa o Worker com cache,
       // mas a leitura direta também é permitida).
@@ -93,7 +95,9 @@ service cloud.firestore {
           && request.resource.data.professionalId is string
           && request.resource.data.slotKeys is list
           && request.resource.data.date is string;
-        allow update: if (isMember(t) && validAppointmentUpdate()) || (isOwner(t) && validAnonymize());
+        allow update: if (isMember(t) && validAppointmentUpdate())
+          || (isOwner(t) && validAnonymize())
+          || (isOwner(t) && validReversal());
         allow delete: if false; // cancela-se por status, nunca apagando
       }
 
@@ -104,12 +108,27 @@ service cloud.firestore {
           && request.resource.data.clientSnapshot.phone == '';
       }
 
-      // Só muda status/pagamento; concluído, cancelado e faltou são finais (ver PENDENCIAS P20).
+      // Estorno (P20): só o dono; volta de "concluído" para "confirmado", apaga o pagamento
+      // e registra o estorno no histórico do atendimento (quem, quando, quanto).
+      function validReversal() {
+        let r = request.resource.data;
+        return resource.data.status == 'completed'
+          && r.status == 'confirmed'
+          && onlyChanges(['status', 'paidCents', 'discountCents', 'paymentMethod', 'commissionPct',
+                          'completedAt', 'reversals', 'updatedAt'])
+          && !('paidCents' in r)
+          && r.reversals.size() == resource.data.get('reversals', []).size() + 1
+          && r.reversals[r.reversals.size() - 1].by == request.auth.uid
+          && r.reversals[r.reversals.size() - 1].paidCents == resource.data.paidCents;
+      }
+
+      // Só muda status/pagamento; concluído, cancelado e faltou são finais (exceto estorno do dono).
       function validAppointmentUpdate() {
         let before = resource.data.status;
         let after = request.resource.data.status;
-        return onlyChanges(['status', 'paidCents', 'discountCents', 'paymentMethod', 'notes',
-                            'completedAt', 'canceledAt', 'canceledBy', 'noShowAt', 'updatedAt'])
+        return onlyChanges(['status', 'paidCents', 'discountCents', 'paymentMethod', 'commissionPct', 'notes',
+                            'completedAt', 'canceledAt', 'canceledBy', 'noShowAt', 'updatedAt',
+                            'confirmedBy', 'confirmedAt', 'confirmationSentAt'])
           && (before == after || before in ['scheduled', 'confirmed'])
           && (after != 'completed' || (
                 request.resource.data.paidCents is int
@@ -150,12 +169,16 @@ service cloud.firestore {
         let ns = old.get('noShows', 0);
         return day == 'daily_' + after.date
           && after.source != 'block'
-          && before.status in ['scheduled', 'confirmed']
           && (
-            (after.status == 'completed'
-              && d.revenueCents == rev + after.paidCents && d.count == cnt + 1 && d.get('noShows', 0) == ns)
-            || (after.status == 'no_show'
-              && d.get('noShows', 0) == ns + 1 && d.get('revenueCents', 0) == rev && d.get('count', 0) == cnt)
+            (before.status in ['scheduled', 'confirmed'] && (
+              (after.status == 'completed'
+                && d.revenueCents == rev + after.paidCents && d.count == cnt + 1 && d.get('noShows', 0) == ns)
+              || (after.status == 'no_show'
+                && d.get('noShows', 0) == ns + 1 && d.get('revenueCents', 0) == rev && d.get('count', 0) == cnt)
+            ))
+            // Estorno: tira exatamente o que a conclusão tinha somado.
+            || (before.status == 'completed' && after.status == 'confirmed'
+              && d.revenueCents == rev - before.paidCents && d.count == cnt - 1 && d.get('noShows', 0) == ns)
           );
       }
     }

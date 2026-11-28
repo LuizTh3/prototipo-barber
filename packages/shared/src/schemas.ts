@@ -103,6 +103,7 @@ export const tenantProfileSchema = z.object({
   address: z.string().trim().max(160).optional(),
   theme: z.enum(['cobre', 'verde']),
   bookingRules: bookingRulesSchema,
+  messageTemplates: z.object({ confirmation: z.string().max(1000, 'Mensagem muito longa (máx. 1000)') }).optional(),
 });
 export type TenantProfileInput = z.infer<typeof tenantProfileSchema>;
 

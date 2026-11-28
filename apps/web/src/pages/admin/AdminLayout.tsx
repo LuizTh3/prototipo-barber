@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarOff, Contact, ExternalLink, House, KeyRound, LogOut, Scissors, Settings, Users } from 'lucide-react';
+import { CalendarDays, CalendarOff, ChartColumn, Contact, ExternalLink, House, KeyRound, LogOut, Scissors, Settings, Users } from 'lucide-react';
 import { motion } from 'motion/react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -11,6 +11,7 @@ const NAV = [
   { to: '/admin', label: 'Início', icon: House, end: true, ownerOnly: false },
   { to: '/admin/agenda', label: 'Agenda', icon: CalendarDays, ownerOnly: false },
   { to: '/admin/clientes', label: 'Clientes', icon: Contact, ownerOnly: false },
+  { to: '/admin/relatorios', label: 'Relatórios', icon: ChartColumn, ownerOnly: true },
   { to: '/admin/servicos', label: 'Serviços', icon: Scissors, ownerOnly: true },
   { to: '/admin/barbeiros', label: 'Barbeiros', icon: Users, ownerOnly: true },
   { to: '/admin/folgas', label: 'Folgas', icon: CalendarOff, ownerOnly: true },
