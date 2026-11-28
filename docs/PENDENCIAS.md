@@ -47,6 +47,7 @@ Para responder, escreva a decisão na coluna "Resposta" ou me diga no chat. Iten
 
 | ID | Dúvida | Decisão | Data |
 |---|---|---|---|
+| P34 | Hospedagem do site | **Cloudflare Pages** (grátis, permite uso comercial, mesma conta do Worker), em vez da Vercel Hobby (só uso não comercial). Endereço inicial `*.pages.dev`; domínio `.com.br` depois. | 28/11/2026 |
 | P20 | Corrigir atendimento concluído por engano | **Implementado (Fase 2):** "Estornar", só pelo dono, volta o atendimento para "Confirmado", desfaz os totais do dia e registra quem fez, quando e quanto. As regras conferem o valor retirado. | 28/11/2026 |
 | P21 | Encaixe fora do expediente | Permitido fora do expediente; nunca em cima de outro atendimento ou bloqueio. | 28/11/2026 |
 | P22 | Atendimento esquecido sem conclusão | **Implementado (Fase 2):** aviso no Início com a quantidade de atendimentos de dias anteriores sem conclusão, e botão "Resolver" que abre a agenda no dia. | 28/11/2026 |

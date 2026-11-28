@@ -5,20 +5,41 @@
   "compatibility_date": "2025-06-01",
   // Porta fixa: o front espera a API em http://localhost:8787 (VITE_API_URL).
   "dev": { "port": 8787 },
+
+  // ---------- Desenvolvimento local (npm run dev:worker) ----------
   "vars": {
     // ID do projeto Firebase. "demo-barber" = só emuladores.
     "FIREBASE_PROJECT_ID": "demo-barber",
     // "true" em desenvolvimento local (fala com os emuladores do Firebase).
     "USE_EMULATORS": "true",
     // Origens que podem chamar a API (separadas por vírgula).
-    "ALLOWED_ORIGINS": "http://localhost:5173",
+    "ALLOWED_ORIGINS": "https://nareguanorte.pages.dev",
     "CLOUDINARY_CLOUD_NAME": "",
     "CLOUDINARY_API_KEY": "",
     "CLOUDINARY_ROOT_FOLDER": "barber-saas"
+  },
+
+  // ---------- Produção (npm run deploy:worker) ----------
+  // Publica como "barber-api-production" em https://barber-api-production.<sua-conta>.workers.dev
+  // Preencha os dois campos marcados com TROCAR (veja docs/DEPLOY.md).
+  "env": {
+    "production": {
+      "vars": {
+        "FIREBASE_PROJECT_ID": "barbearia-5b71f",
+        "USE_EMULATORS": "false",
+        // Endereço do site no Cloudflare Pages (sem barra no final). Ao comprar o domínio, adicione-o separado por vírgula.
+        "ALLOWED_ORIGINS": "https://nareguanorte.pages.dev",
+        "CLOUDINARY_CLOUD_NAME": "",
+        "CLOUDINARY_API_KEY": "",
+        "CLOUDINARY_ROOT_FOLDER": "barber-saas"
+      }
+    }
   }
-  // Secrets (NUNCA neste arquivo). Produção: `npx wrangler secret put NOME`.
-  // Local: arquivo .dev.vars (veja .dev.vars.example).
-  //   FIREBASE_SERVICE_ACCOUNT  JSON da service account do Firebase
-  //   CLOUDINARY_API_SECRET     segredo da API do Cloudinary
-  //   BOOTSTRAP_SECRET          só para criar o primeiro super admin; remova depois
+
+  // Secrets (NUNCA neste arquivo).
+  //   Produção: npx wrangler secret put NOME --env production
+  //   Local:    arquivo .dev.vars (veja .dev.vars.example)
+  //   FIREBASE_SERVICE_ACCOUNT  JSON da service account do Firebase (obrigatório em produção)
+  //   CLOUDINARY_API_SECRET     segredo da API do Cloudinary (quando houver upload de imagens)
+  //   BOOTSTRAP_SECRET          não use em produção: o super admin é criado com `npm run make-admin -- --prod`
 }

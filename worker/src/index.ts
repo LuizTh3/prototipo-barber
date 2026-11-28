@@ -71,7 +71,16 @@ const randomId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 20);
 
 // ---------- Rotas ----------
 
-app.get('/health', (c) => c.json({ ok: true }));
+/** Diagnóstico rápido do deploy (não expõe segredos, só se estão configurados). */
+app.get('/health', (c) =>
+  c.json({
+    ok: true,
+    project: c.env.FIREBASE_PROJECT_ID,
+    emulators: c.env.USE_EMULATORS === 'true',
+    serviceAccount: Boolean(c.env.FIREBASE_SERVICE_ACCOUNT),
+    allowedOrigins: c.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()),
+  }),
+);
 
 /**
  * Cria o primeiro super admin (você). Só funciona enquanto o secret BOOTSTRAP_SECRET existir.

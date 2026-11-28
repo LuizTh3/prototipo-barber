@@ -81,16 +81,18 @@ Os emuladores guardam tudo só na memória. Ao encerrá-los, as contas somem e e
 | `npm run deploy:rules` | Publica regras e índices no Firebase |
 | `npm run seed -- {slug}` | Gera 60 dias de atendimentos fictícios (+7 futuros) na barbearia, só nos emuladores. `--days 90` muda o período; `--clear` remove tudo o que o seed criou e recalcula os totais |
 
-## Produção (quando for publicar)
+## Produção
 
-1. **Firebase (Spark, grátis):** crie o projeto, ative Authentication (e-mail/senha e Google) e Firestore. Gere a chave em *Configurações > Contas de serviço*.
-2. **Worker:** em `worker/wrangler.jsonc`, troque `FIREBASE_PROJECT_ID`, `USE_EMULATORS: "false"` e `ALLOWED_ORIGINS`. Depois:
-   ```powershell
-   cd worker; npx wrangler secret put FIREBASE_SERVICE_ACCOUNT; npx wrangler secret put CLOUDINARY_API_SECRET; npx wrangler deploy
-   ```
-   O cache da página pública só funciona em **domínio próprio** na Cloudflare. No `*.workers.dev`, o Cache API não tem efeito.
-3. **Front:** conecte o repositório ao Cloudflare Pages (build `npm run build`, saída `apps/web/dist`) com as variáveis `VITE_*`.
-4. Remova o `BOOTSTRAP_SECRET` depois de criar seu super admin.
+Site no **Cloudflare Pages**, API no **Cloudflare Workers** e dados no **Firebase (Spark)**, tudo no plano gratuito.
+
+Passo a passo completo (Firebase, API, site, primeiro acesso e domínio `.com.br`): **[docs/DEPLOY.md](docs/DEPLOY.md)**.
+
+| Publicar | Comando |
+|---|---|
+| Site | `git push` (o Pages publica sozinho) |
+| API | `npm run deploy:worker` |
+| Regras e índices | `npm run deploy:rules` |
+| Super admin em produção | `npm run make-admin -- seu@email.com --prod caminho/service-account.json` |
 
 ## Observação para Windows
 
