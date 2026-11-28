@@ -18,7 +18,8 @@
     "test": "npm run test -w @barber/shared && npm run test -w @barber/worker",
     "test:rules": "node scripts/firebase.mjs emulators:exec --config firebase.test.json --only firestore --project demo-barber \"npm run test -w @barber/firebase-rules\"",
     "deploy:rules": "node scripts/firebase.mjs deploy --only firestore:rules,firestore:indexes",
-    "deploy:worker": "npm run deploy -w @barber/worker -- --env production"
+    "deploy:worker": "npm run deploy -w @barber/worker -- --env production",
+    "demo": "node scripts/demo-shop.mjs"
   },
   "devDependencies": {
     "typescript": "^5.9.0",

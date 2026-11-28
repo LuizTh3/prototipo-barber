@@ -7,7 +7,10 @@ import { AuthProvider } from './auth/AuthProvider';
 import { Toaster } from './components/ui/sonner';
 import { TooltipProvider } from './components/ui/tooltip';
 import { ThemeProvider } from './lib/theme';
+import { ChunkErrorBoundary, installVersionGuard } from './lib/versionGuard';
 import './index.css';
+
+installVersionGuard();
 
 // staleTime alto = menos leituras no Firestore (cota gratuita).
 const queryClient = new QueryClient({
@@ -21,7 +24,9 @@ createRoot(document.getElementById('root')!).render(
         <AuthProvider>
           <TooltipProvider>
             <BrowserRouter>
-              <App />
+              <ChunkErrorBoundary>
+                <App />
+              </ChunkErrorBoundary>
             </BrowserRouter>
             <Toaster richColors position="top-center" />
           </TooltipProvider>

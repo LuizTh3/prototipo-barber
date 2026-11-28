@@ -1,30 +1,36 @@
-// Dados fictícios de demonstração (SÓ nos emuladores locais).
+// Atendimentos fictícios de demonstração numa barbearia que já tem serviços e barbeiros.
 //
-//   npm run seed -- elias-barbearia            gera 60 dias de histórico + 7 dias futuros
-//   npm run seed -- elias-barbearia --days 90  outro tamanho de histórico
-//   npm run seed -- elias-barbearia --clear    remove tudo o que o seed criou
+//   npm run seed -- minha-barbearia                    90 dias de histórico + 14 futuros (emuladores)
+//   npm run seed -- minha-barbearia --days 60          outro tamanho de histórico
+//   npm run seed -- minha-barbearia --clear            remove tudo o que o seed criou
+//   ... --prod caminho/service-account.json            no projeto Firebase REAL (cuidado: usa a cota)
 //
-// Usa os serviços e barbeiros (com expediente) já cadastrados na loja.
-// Tudo o que é criado leva `seed: true`; os totais diários são somados/subtraídos
-// por incremento, então dados reais da loja não são apagados nem sobrescritos.
+// Gera: atendimentos online e de balcão, concluídos (com pagamento, desconto e comissão),
+// faltas, cancelamentos, estornos, bloqueios de horário, agenda futura com mensagens de
+// confirmação enviadas/confirmadas, clientes com histórico e observações, e os totais diários.
+// Tudo leva `seed: true`; dados reais da loja não são apagados nem sobrepostos.
 
-const PROJECT = process.env.FIREBASE_PROJECT_ID || 'demo-barber';
-const ROOT = `projects/${PROJECT}/databases/(default)/documents`;
-const BASE = `http://127.0.0.1:8080/v1/${ROOT}`;
-const H = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
+import { connect, withoutProd } from './lib/firebase-admin.mjs';
 
-const args = process.argv.slice(2);
+const rawArgs = process.argv.slice(2);
+const conn = await connect(rawArgs);
+const args = withoutProd(rawArgs);
 const slug = args.find((a) => !a.startsWith('--'));
 const clear = args.includes('--clear');
-const days = Number(args[args.indexOf('--days') + 1]) || 60;
-const futureDays = 7;
+const opt = (flag, def) => (args.includes(flag) ? Number(args[args.indexOf(flag) + 1]) : def);
+const days = opt('--days', 90);
+const futureDays = opt('--future', 14);
 
 if (!slug) {
-  console.error('Informe o slug da barbearia: npm run seed -- minha-barbearia [--days 60] [--clear]');
+  console.error('Informe o slug da barbearia: npm run seed -- minha-barbearia [--days 90] [--clear] [--prod chave.json]');
   process.exit(1);
 }
 
 // ---------- Firestore REST ----------
+const BASE = conn.firestore;
+const ROOT = conn.root;
+const H = { Authorization: `Bearer ${conn.token}`, 'Content-Type': 'application/json' };
+
 const enc = (v) => {
   if (v === null || v === undefined) return { nullValue: null };
   if (v instanceof Date) return { timestampValue: v.toISOString() };
@@ -52,7 +58,7 @@ async function call(url, init = {}) {
   try {
     res = await fetch(url, { ...init, headers: H });
   } catch {
-    console.error('Os emuladores não estão rodando. Rode antes: npm run emulators');
+    console.error(conn.prod ? 'Sem conexão com o Firebase.' : 'Os emuladores não estão rodando. Rode antes: npm run emulators');
     process.exit(1);
   }
   const body = await res.json().catch(() => ({}));
@@ -93,6 +99,13 @@ async function commit(writes) {
 const name = (path) => `${ROOT}/${path}`;
 const setDoc = (path, data) => ({ update: { name: name(path), fields: enc(data).mapValue.fields } });
 const del = (path) => ({ delete: name(path) });
+const arrayOp = (path, field, op, values) => ({
+  transform: {
+    document: name(path),
+    fieldTransforms: [{ fieldPath: field, [op === 'add' ? 'appendMissingElements' : 'removeAllFromArray']: { values: values.map(enc) } }],
+  },
+});
+
 /** Rateio do valor pago entre serviços (mesma regra do app: packages/shared/src/reports.ts). */
 function shares(a, paid) {
   let distributed = 0;
@@ -133,12 +146,6 @@ async function rebuildStats(t, dates) {
   }
   await commit(writes);
 }
-const arrayOp = (path, field, op, values) => ({
-  transform: {
-    document: name(path),
-    fieldTransforms: [{ fieldPath: field, [op === 'add' ? 'appendMissingElements' : 'removeAllFromArray']: { values: values.map(enc) } }],
-  },
-});
 
 // ---------- Datas no fuso da loja ----------
 function partsInTz(instant, timeZone) {
@@ -178,20 +185,32 @@ const weighted = (pairs) => {
   return pairs[0][0];
 };
 
-const FIRST = ['João', 'Pedro', 'Lucas', 'Gabriel', 'Rafael', 'Mateus', 'Gustavo', 'Felipe', 'Bruno', 'Thiago', 'André', 'Diego', 'Rodrigo', 'Caio', 'Vinícius', 'Leonardo', 'Henrique', 'Eduardo', 'Marcos', 'Daniel', 'Paulo', 'Igor', 'Renan', 'Otávio', 'Samuel'];
-const LAST = ['Silva', 'Souza', 'Oliveira', 'Santos', 'Pereira', 'Lima', 'Costa', 'Ferreira', 'Almeida', 'Ribeiro', 'Carvalho', 'Gomes', 'Martins', 'Rocha', 'Barbosa'];
+const FIRST = ['João', 'Pedro', 'Lucas', 'Gabriel', 'Rafael', 'Mateus', 'Gustavo', 'Felipe', 'Bruno', 'Thiago', 'André', 'Diego', 'Rodrigo', 'Caio', 'Vinícius', 'Leonardo', 'Henrique', 'Eduardo', 'Marcos', 'Daniel', 'Paulo', 'Igor', 'Renan', 'Otávio', 'Samuel', 'Arthur', 'Heitor', 'Davi', 'Enzo', 'Miguel'];
+const LAST = ['Silva', 'Souza', 'Oliveira', 'Santos', 'Pereira', 'Lima', 'Costa', 'Ferreira', 'Almeida', 'Ribeiro', 'Carvalho', 'Gomes', 'Martins', 'Rocha', 'Barbosa', 'Nascimento', 'Araújo', 'Moura'];
+const NOTES = [
+  'Degradê baixo, navalha na nuca.',
+  'Prefere tesoura em cima, máquina 2 nas laterais.',
+  'Pele sensível: usar loção pós-barba sem álcool.',
+  'Gosta de conversar sobre futebol. Torcedor do Corinthians.',
+  'Sempre pede café sem açúcar.',
+  'Risquinho na sobrancelha do lado esquerdo.',
+  'Vem a cada 15 dias, de preferência sexta à tarde.',
+  'Barba desenhada, mantendo o volume no queixo.',
+  'Alérgico a pomada com fragrância forte.',
+  'Traz o filho junto às vezes (corte infantil).',
+];
+const BLOCK_REASONS = ['Almoço estendido', 'Consulta médica', 'Curso de visagismo', 'Saída antecipada', 'Buscar o filho na escola'];
 
 // ---------- Principal ----------
 const ref = await get(`slugs/${slug}`);
 if (!ref) {
-  console.error(`Barbearia "${slug}" não encontrada.`);
+  console.error(`Barbearia "${slug}" não encontrada${conn.prod ? ` no projeto ${conn.projectId}` : ' nos emuladores'}.`);
   process.exit(1);
 }
 const t = `tenants/${ref.tenantId}`;
 const tenant = await get(t);
 const tz = tenant.timezone || 'America/Sao_Paulo';
 const step = tenant.bookingRules?.slotStepMin || 15;
-
 const statsDates = async () => (await list(`${t}/stats`)).map((s) => s.id.replace('daily_', ''));
 
 if (clear) {
@@ -215,6 +234,7 @@ if (clear) {
 
 const services = (await list(`${t}/services`)).filter((s) => s.active);
 const pros = (await list(`${t}/professionals`)).filter((p) => p.active && Object.keys(p.weekly ?? {}).length);
+const timeOffs = await list(`${t}/timeOff`);
 if (!services.length || !pros.length) {
   console.error('Cadastre serviços e barbeiros (com horários) antes de gerar dados.');
   process.exit(1);
@@ -223,43 +243,80 @@ if ((await queryWhere(t, 'appointments', 'seed', true)).length) {
   console.error('Já existem dados fictícios nesta loja. Rode com --clear antes de gerar de novo.');
   process.exit(1);
 }
+const dayOff = (proId, date) =>
+  timeOffs.some((o) => (o.professionalId === null || o.professionalId === proId) && o.startDate <= date && date <= o.endDate);
 
 // Clientes fictícios (telefones +55 11 90000-0xxx: claramente falsos)
-const pool = Array.from({ length: 70 }, (_, i) => ({
+const pool = Array.from({ length: 90 }, (_, i) => ({
   id: `55119000${String(i + 1).padStart(5, '0')}`,
   name: `${pick(FIRST)} ${pick(LAST)}`,
   phone: `+55119000${String(i + 1).padStart(5, '0')}`,
+  notes: i < 25 ? NOTES[i % NOTES.length] : undefined,
   visits: 0,
   noShows: 0,
   lastVisitAt: null,
   upcoming: [],
 }));
-const regulars = pool.slice(0, 20); // clientes fiéis voltam mais
+const regulars = pool.slice(0, 25); // clientes fiéis voltam mais
 
 const now = partsInTz(new Date(), tz);
-const busyIdx = new Map(); // ocupação real já existente (não sobrepõe atendimentos de verdade)
-for (let i = -days; i <= futureDays; i++) {
-  const date = addDays(now.date, i);
-  for (const p of pros) {
-    const b = await get(`${t}/busy/${p.id}_${date}`);
-    busyIdx.set(`${p.id}_${date}`, new Set(b?.slots ?? []));
-  }
-}
+// Ocupação já existente (1 leitura da coleção, não sobrepõe atendimentos de verdade)
+const busyIdx = new Map((await list(`${t}/busy`)).map((b) => [b.id, new Set(b.slots ?? [])]));
 
 const writes = [];
-const stats = new Set(); // datas com atendimentos gerados
-let total = 0;
-let revenue = 0;
+const stats = new Set();
+const counters = { total: 0, revenue: 0, blocks: 0, reversals: 0, sent: 0, confirmedByClient: 0 };
 const intensity = { mon: 0.5, tue: 0.55, wed: 0.6, thu: 0.65, fri: 0.8, sat: 0.9, sun: 0.4 };
+const yesterdayIso = new Date(Date.now() - 20 * 3600_000).toISOString();
 
 for (let i = -days; i <= futureDays; i++) {
   const date = addDays(now.date, i);
   const wd = weekday(date);
   for (const p of pros) {
+    if (dayOff(p.id, date)) continue;
     const offered = services.filter((s) => p.serviceIds?.includes(s.id));
     if (!offered.length) continue;
-    const taken = busyIdx.get(`${p.id}_${date}`) ?? new Set();
-    for (const r of p.weekly?.[wd] ?? []) {
+    const key = `${p.id}_${date}`;
+    const taken = busyIdx.get(key) ?? new Set();
+    busyIdx.set(key, taken);
+
+    // Bloqueio de horário em ~6% dos dias (ex.: consulta médica)
+    const ranges = p.weekly?.[wd] ?? [];
+    if (ranges.length && rand() < 0.06) {
+      const r = pick(ranges);
+      const bStart = Math.min(toMin(r.end) - 60, toMin(r.start) + Math.floor(rand() * 8) * 30);
+      const bEnd = bStart + pick([30, 60, 90]);
+      const slotKeys = [];
+      for (let x = bStart; x < bEnd; x += step) slotKeys.push(slotKey(x));
+      if (bStart >= toMin(r.start) && bEnd <= toMin(r.end) && !slotKeys.some((k) => taken.has(k))) {
+        slotKeys.forEach((k) => taken.add(k));
+        const id = `seed${date.replace(/-/g, '')}${p.id.slice(0, 6)}B${slotKey(bStart)}`;
+        writes.push(
+          setDoc(`${t}/appointments/${id}`, {
+            seed: true,
+            source: 'block',
+            status: 'scheduled',
+            professionalId: p.id,
+            professionalName: p.name,
+            clientId: '',
+            clientSnapshot: { name: pick(BLOCK_REASONS), phone: '' },
+            services: [],
+            totalCents: 0,
+            date,
+            startMin: bStart,
+            endMin: bEnd,
+            start: zonedToUtc(date, bStart, tz),
+            end: zonedToUtc(date, bEnd, tz),
+            slotKeys,
+          }),
+        );
+        for (const k of slotKeys) writes.push(setDoc(`${t}/locks/${p.id}_${date}_${k}`, { appointmentId: id, seed: true }));
+        writes.push(arrayOp(`${t}/busy/${key}`, 'slots', 'add', slotKeys));
+        counters.blocks++;
+      }
+    }
+
+    for (const r of ranges) {
       let m = toMin(r.start);
       const end = toMin(r.end);
       while (m < end) {
@@ -268,8 +325,8 @@ for (let i = -days; i <= futureDays; i++) {
           continue;
         }
         const first = pick(offered);
-        const combo = rand() < 0.3 ? [first, pick(offered.filter((s) => s.id !== first.id) ?? [])].filter(Boolean) : [first];
-        const svc = [...new Map(combo.map((s) => [s.id, s])).values()];
+        const second = rand() < 0.3 ? pick(offered.filter((s) => s.id !== first.id)) : undefined;
+        const svc = second ? [first, second] : [first];
         const dur = svc.reduce((s, x) => s + x.durationMin, 0);
         const slotKeys = [];
         for (let x = m; x < m + dur; x += step) slotKeys.push(slotKey(x));
@@ -291,6 +348,13 @@ for (let i = -days; i <= futureDays; i++) {
         const id = `seed${date.replace(/-/g, '')}${p.id.slice(0, 6)}${slotKey(m)}`;
         const start = zonedToUtc(date, m, tz);
 
+        // Agenda futura: mensagem de confirmação enviada (nos próximos 3 dias) e confirmada pelo cliente
+        const soon = !past && i <= 3 && !anonymous;
+        const sent = soon && (status === 'confirmed' || rand() < 0.5);
+        const byClient = status === 'confirmed' && sent && rand() < 0.7;
+        // Estorno (corrigido): ~1% dos concluídos tiveram o pagamento estornado e lançado de novo
+        const reversed = status === 'completed' && rand() < 0.01;
+
         writes.push(
           setDoc(`${t}/appointments/${id}`, {
             seed: true,
@@ -310,20 +374,28 @@ for (let i = -days; i <= futureDays; i++) {
             source,
             ...(status === 'completed' && { paidCents: paid, discountCents: discount, paymentMethod: method, commissionPct: p.commissionPct ?? 0 }),
             ...(status === 'canceled' && { canceledBy: rand() < 0.6 ? 'client' : 'staff' }),
+            ...(status === 'confirmed' && { confirmedBy: byClient ? 'client' : 'staff' }),
+            ...(sent && { confirmationSentAt: yesterdayIso }),
+            ...(reversed && {
+              reversals: [{ by: 'demo', at: new Date(start.getTime() + 2 * 3600_000).toISOString(), paidCents: totalCents, paymentMethod: 'cash' }],
+            }),
             createdAt: new Date(start.getTime() - 3 * 86400000),
           }),
         );
-        total++;
+        counters.total++;
+        if (sent) counters.sent++;
+        if (byClient) counters.confirmedByClient++;
+        if (reversed) counters.reversals++;
 
         if (status === 'scheduled' || status === 'confirmed') {
           for (const k of slotKeys) writes.push(setDoc(`${t}/locks/${p.id}_${date}_${k}`, { appointmentId: id, seed: true }));
-          writes.push(arrayOp(`${t}/busy/${p.id}_${date}`, 'slots', 'add', slotKeys));
+          writes.push(arrayOp(`${t}/busy/${key}`, 'slots', 'add', slotKeys));
           if (!anonymous) client.upcoming.push({ id, start: start.toISOString() });
         }
 
         stats.add(date);
         if (status === 'completed') {
-          revenue += paid;
+          counters.revenue += paid;
           if (!anonymous) {
             client.visits++;
             if (!client.lastVisitAt || start > new Date(client.lastVisitAt)) client.lastVisitAt = start;
@@ -336,13 +408,16 @@ for (let i = -days; i <= futureDays; i++) {
   }
 }
 
+let clientCount = 0;
 for (const c of pool) {
   if (!c.visits && !c.noShows && !c.upcoming.length) continue;
+  clientCount++;
   writes.push(
     setDoc(`${t}/clients/${c.id}`, {
       seed: true,
       name: c.name,
       phone: c.phone,
+      ...(c.notes && { notes: c.notes }),
       visits: c.visits,
       noShows: c.noShows,
       upcoming: c.upcoming,
@@ -352,9 +427,12 @@ for (const c of pool) {
   );
 }
 
+console.log(`Gravando ${writes.length} documentos${conn.prod ? ` no projeto ${conn.projectId}` : ' nos emuladores'}...`);
 await commit(writes);
-// Totais diários recalculados a partir dos atendimentos (reais + fictícios)
 await rebuildStats(t, [...new Set([...stats, ...(await statsDates())])]);
-console.log(`"${tenant.name}": ${total} atendimentos fictícios (${days} dias de histórico + ${futureDays} futuros).`);
-console.log(`Faturamento fictício: R$ ${(revenue / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`);
-console.log('Para remover: npm run seed -- ' + slug + ' --clear');
+console.log(`"${tenant.name}": ${counters.total} atendimentos (${days} dias de histórico + ${futureDays} futuros), ${clientCount} clientes.`);
+console.log(
+  `Bloqueios: ${counters.blocks} · estornos: ${counters.reversals} · confirmações enviadas: ${counters.sent} (${counters.confirmedByClient} confirmadas pelo cliente)`,
+);
+console.log(`Faturamento fictício: R$ ${(counters.revenue / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`);
+console.log(`Para remover: npm run seed -- ${slug} --clear${conn.prod ? ' --prod <chave.json>' : ''}`);

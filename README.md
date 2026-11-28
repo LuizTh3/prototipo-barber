@@ -79,7 +79,8 @@ Os emuladores guardam tudo só na memória. Ao encerrá-los, as contas somem e e
 | `npm run test:rules` | Testes das Security Rules no emulador |
 | `npm run build` | Build do front-end |
 | `npm run deploy:rules` | Publica regras e índices no Firebase |
-| `npm run seed -- {slug}` | Gera 60 dias de atendimentos fictícios (+7 futuros) na barbearia, só nos emuladores. `--days 90` muda o período; `--clear` remove tudo o que o seed criou e recalcula os totais |
+| `npm run demo` | Cria a **Barbearia Allah** (loja de demonstração completa) nos emuladores. Em produção: `-- --owner email --prod chave.json`. Remover: `-- --clear` |
+| `npm run seed -- {slug}` | Gera 90 dias de atendimentos fictícios (+14 futuros) numa barbearia existente. `--days` e `--future` mudam o período; `--clear` remove o que o seed criou; `--prod chave.json` usa o projeto real |
 
 ## Produção
 

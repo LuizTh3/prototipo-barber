@@ -179,6 +179,36 @@ No Firebase: **Authentication → Configurações → Domínios autorizados → 
 
 ---
 
+## Parte 4.1: Barbearia de demonstração ("Barbearia Allah")
+
+Uma loja fictícia completa para mostrar o sistema a clientes:
+- tema, endereço e regras do agendamento;
+- modelo de mensagem personalizado;
+- 9 serviços e 3 barbeiros com horários e comissões;
+- feriados e férias;
+- cerca de 90 clientes com observações;
+- cerca de 90 dias de movimento (concluídos, faltas, cancelamentos, estornos, bloqueios e encaixes);
+- 14 dias de agenda com confirmações enviadas e confirmadas.
+
+1. No site, crie uma conta **só para a demo** (ex.: `demo@seudominio.com.br`). Ela vira a dona da Barbearia Allah e será usada nas apresentações.
+2. Rode:
+   ```powershell
+   npm run demo -- --owner demo@seudominio.com.br --prod C:\chaves\barber-service-account.json
+   ```
+3. Saia e entre de novo com essa conta. A página pública fica em `https://SEU-PROJETO.pages.dev/b/barbearia-allah`.
+
+Para remover tudo (loja, dados e vínculo da conta):
+
+```powershell
+npm run demo -- --clear --prod C:\chaves\barber-service-account.json
+```
+
+> **Cota:** a demo grava cerca de 2.800 documentos de uma vez. A cota diária gratuita do Firestore é de 20 mil gravações, então rode uma vez e reaproveite. Recriar a demo várias vezes no mesmo dia consome a cota das barbearias reais.
+>
+> **Datas:** os dados são gerados em volta do dia em que o comando roda. Com o tempo, a agenda futura vira passado. Para "rejuvenescer" a demo antes de uma apresentação importante, rode `--clear` e crie de novo.
+
+---
+
 ## Parte 5: Atualizações do dia a dia
 
 | O que mudou | Como publicar |
