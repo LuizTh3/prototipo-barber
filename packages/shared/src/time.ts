@@ -19,6 +19,11 @@ export function slotKey(min: number): string {
   return fromMinutes(min).replace(':', '');
 }
 
+/** "domingo, 29 de novembro" -> "Domingo, 29 de novembro" */
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** Formata centavos em BRL: 4500 -> "R$ 45,00" */
 export function formatBRL(cents: number): string {
   return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

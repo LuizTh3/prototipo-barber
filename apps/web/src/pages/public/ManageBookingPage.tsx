@@ -1,4 +1,4 @@
-import { formatBRL, fromMinutes } from '@barber/shared';
+import { capitalize, formatBRL, fromMinutes } from '@barber/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CalendarX, Clock, MapPin, Scissors, User } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -115,8 +115,8 @@ function BookingView({
             </div>
           </CardHeader>
           <CardContent className="grid gap-3 text-sm">
-            <p className="flex items-center gap-2 font-medium first-letter:uppercase">
-              <Clock className="size-4 text-primary" /> {dateLabel}, {fromMinutes(a.startMin)}–{fromMinutes(a.endMin)}
+            <p className="flex items-center gap-2 font-medium">
+              <Clock className="size-4 text-primary" /> {capitalize(dateLabel)}, {fromMinutes(a.startMin)}–{fromMinutes(a.endMin)}
             </p>
             <p className="flex items-center gap-2">
               <Scissors className="size-4 text-primary" /> {a.services.map((s) => s.name).join(' + ')} · {formatBRL(a.totalCents)}

@@ -49,6 +49,8 @@ function Button({
     <ButtonPrimitive
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
+      // Ajuste do projeto: com `render` (ex.: <Link>), o elemento não é um <button> nativo.
+      nativeButton={props.render ? false : undefined}
       {...props}
     />
   )

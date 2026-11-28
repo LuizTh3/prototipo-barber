@@ -57,7 +57,9 @@ Os emuladores guardam tudo só na memória. Ao encerrá-los, as contas somem e e
 |---|---|---|
 | `/b/{slug}` | Cliente | Agendamento: serviço(s) → dia e horário → barbeiro → nome e telefone |
 | `/b/{slug}/agendamento/{id}?token=...` | Cliente | Ver, cancelar ou remarcar (link entregue na confirmação) |
-| `/admin` | Dono e barbeiro | Início com os próximos agendamentos |
+| `/admin` | Dono e barbeiro | Início: agenda de hoje e, para o dono, faturamento do dia |
+| `/admin/clientes` | Dono e barbeiro | Clientes: busca, ficha com histórico, gasto total, observações e exclusão de dados (LGPD, só o dono) |
+| `/admin/agenda` | Dono e barbeiro | Agenda dia/semana em tempo real: encaixe, bloqueio, confirmar, concluir (pagamento), faltou, cancelar |
 | `/admin/servicos`, `/barbeiros`, `/folgas`, `/configuracoes`, `/acessos` | Dono | Cadastros, horários, folgas, tema e regras do agendamento |
 | `/plataforma` | Super admin | Criar barbearias |
 

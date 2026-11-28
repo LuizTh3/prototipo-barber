@@ -11,6 +11,8 @@ const PublicBookingPage = lazy(() => import('./pages/public/PublicBookingPage'))
 const ManageBookingPage = lazy(() => import('./pages/public/ManageBookingPage'));
 const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'));
 const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'));
+const AgendaPage = lazy(() => import('./pages/admin/agenda/AgendaPage'));
+const ClientsPage = lazy(() => import('./pages/admin/clients/ClientsPage'));
 const ServicesPage = lazy(() => import('./pages/admin/ServicesPage'));
 const ProfessionalsPage = lazy(() => import('./pages/admin/ProfessionalsPage'));
 const TimeOffPage = lazy(() => import('./pages/admin/TimeOffPage'));
@@ -37,6 +39,8 @@ export function App() {
           }
         >
           <Route index element={<DashboardPage />} />
+          <Route path="agenda" element={<AgendaPage />} />
+          <Route path="clientes" element={<ClientsPage />} />
           <Route path="servicos" element={<ServicesPage />} />
           <Route path="barbeiros" element={<ProfessionalsPage />} />
           <Route path="folgas" element={<TimeOffPage />} />

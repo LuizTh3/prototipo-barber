@@ -1,72 +1,86 @@
-import { formatBRL, formatPhoneBR, fromMinutes, nowInTz, type Appointment } from '@barber/shared';
+import { formatBRL, formatPhoneBR, fromMinutes, nowInTz, statsDocId, type DailyStats } from '@barber/shared';
 import { useQuery } from '@tanstack/react-query';
-import { collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
-import { CalendarClock, Check, Circle } from 'lucide-react';
+import { doc, getDoc } from 'firebase/firestore';
+import { CalendarClock, Check, Circle, ArrowRight } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { EmptyState, PageHeader } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useAppointments } from '@/data/agenda';
 import { professionals, services, useTenant } from '@/data/tenantData';
 import { db } from '@/lib/db';
+import { cn } from '@/lib/utils';
+import { statusDot } from './agenda/appearance';
 
-const fmtDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
-
-function useUpcoming(timezone?: string) {
-  const { claims } = useAuth();
-  const today = timezone ? nowInTz(timezone).date : '';
+function useTodayStats(tenantId: string | undefined, date: string, enabled: boolean) {
   return useQuery({
-    queryKey: ['appointments', 'upcoming', claims.tenantId, today],
-    enabled: Boolean(timezone && claims.tenantId),
+    queryKey: ['stats', tenantId, date],
+    enabled: Boolean(tenantId) && enabled,
     staleTime: 60_000,
     queryFn: async () => {
-      const q = query(
-        collection(db, 'tenants', claims.tenantId!, 'appointments'),
-        where('date', '>=', today),
-        orderBy('date'),
-        limit(50),
-      );
-      const snap = await getDocs(q);
-      return snap.docs
-        .map((d) => ({ id: d.id, ...(d.data() as Appointment) }))
-        .filter((a) => a.status === 'scheduled' || a.status === 'confirmed')
-        .sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin);
+      const snap = await getDoc(doc(db, 'tenants', tenantId!, 'stats', statsDocId(date)));
+      return (snap.data() as DailyStats | undefined) ?? null;
     },
   });
+}
+
+function Metric({ label, value, i }: { label: string; value: string; i: number }) {
+  return (
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
+      <Card size="sm">
+        <CardContent>
+          <p className="text-xs text-muted-foreground">{label}</p>
+          <motion.p key={value} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} className="mt-1 font-heading text-2xl font-semibold">
+            {value}
+          </motion.p>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
 }
 
 export default function DashboardPage() {
   const { claims } = useAuth();
   const { data: tenant } = useTenant();
   const isOwner = claims.role === 'owner';
+  const today = nowInTz(tenant?.timezone ?? 'America/Sao_Paulo').date;
   const svc = services.useList();
   const pros = professionals.useList();
-  const upcoming = useUpcoming(tenant?.timezone);
+  const todayAppts = useAppointments(today, today);
+  const stats = useTodayStats(tenant?.id, today, isOwner);
+
+  const list = (todayAppts.data ?? [])
+    .filter((a) => a.source !== 'block' && a.status !== 'canceled')
+    .sort((a, b) => a.startMin - b.startMin);
+  const pending = list.filter((a) => a.status === 'scheduled' || a.status === 'confirmed');
+  const s = stats.data;
 
   const steps = [
-    { done: (svc.data?.some((s) => s.active) ?? false), label: 'Cadastrar serviços', to: '/admin/servicos' },
-    { done: (pros.data?.some((p) => p.active) ?? false), label: 'Cadastrar barbeiros e horários', to: '/admin/barbeiros' },
+    { done: svc.data?.some((x) => x.active) ?? false, label: 'Cadastrar serviços', to: '/admin/servicos' },
+    { done: pros.data?.some((p) => p.active) ?? false, label: 'Cadastrar barbeiros e horários', to: '/admin/barbeiros' },
     { done: Boolean(tenant?.address || tenant?.phone), label: 'Completar endereço e telefone', to: '/admin/configuracoes' },
   ];
-  const setupDone = steps.every((s) => s.done);
+  const setupDone = steps.every((x) => x.done);
 
   return (
     <>
-      <PageHeader title={`Olá${tenant ? `, ${tenant.name}` : ''}`} description="Resumo da sua barbearia." />
+      <PageHeader title={`Olá${tenant ? `, ${tenant.name}` : ''}`} description="Resumo de hoje." />
 
       {isOwner && !setupDone && !svc.isLoading && (
-        <Card className="mb-6 border-primary/30 bg-primary/5">
+        <Card className="mb-6 border-primary/30 bg-accent">
           <CardHeader>
             <CardTitle>Deixe sua página pronta para receber agendamentos</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-2">
-            {steps.map((s, i) => (
-              <motion.div key={s.to} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.06 }}>
-                <Link to={s.to} className="flex items-center gap-2 text-sm hover:underline">
-                  {s.done ? <Check className="size-4 text-primary" /> : <Circle className="size-4 text-muted-foreground" />}
-                  <span className={s.done ? 'text-muted-foreground line-through' : ''}>{s.label}</span>
+            {steps.map((st, i) => (
+              <motion.div key={st.to} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.06 }}>
+                <Link to={st.to} className="flex items-center gap-2 text-sm hover:underline">
+                  {st.done ? <Check className="size-4 text-primary" /> : <Circle className="size-4 text-muted-foreground" />}
+                  <span className={st.done ? 'text-muted-foreground line-through' : ''}>{st.label}</span>
                 </Link>
               </motion.div>
             ))}
@@ -74,18 +88,32 @@ export default function DashboardPage() {
         </Card>
       )}
 
+      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        {isOwner && <Metric i={0} label="Faturamento hoje" value={formatBRL(s?.revenueCents ?? 0)} />}
+        {isOwner && <Metric i={1} label="Atendimentos concluídos" value={String(s?.count ?? 0)} />}
+        {isOwner && (
+          <Metric i={2} label="Ticket médio" value={s?.count ? formatBRL(Math.round(s.revenueCents / s.count)) : '—'} />
+        )}
+        <Metric i={3} label="Ainda a atender" value={String(pending.length)} />
+      </div>
+
       <Card>
         <CardHeader>
-          <CardTitle>Próximos agendamentos</CardTitle>
+          <CardTitle>Agenda de hoje</CardTitle>
+          <CardAction>
+            <Button variant="ghost" size="sm" render={<Link to="/admin/agenda" />}>
+              Abrir agenda <ArrowRight />
+            </Button>
+          </CardAction>
         </CardHeader>
         <CardContent>
-          {upcoming.isLoading ? (
+          {todayAppts.isLoading ? (
             <Skeleton className="h-24" />
-          ) : !upcoming.data?.length ? (
-            <EmptyState icon={<CalendarClock />} title="Nenhum agendamento futuro" description="Compartilhe o link da sua página pública com os clientes." />
+          ) : list.length === 0 ? (
+            <EmptyState icon={<CalendarClock />} title="Nada agendado para hoje" description="Compartilhe o link da sua página pública com os clientes." />
           ) : (
             <ul className="divide-y">
-              {upcoming.data.map((a, i) => (
+              {list.map((a, i) => (
                 <motion.li
                   key={a.id}
                   initial={{ opacity: 0, y: 6 }}
@@ -93,25 +121,23 @@ export default function DashboardPage() {
                   transition={{ delay: Math.min(i, 10) * 0.03 }}
                   className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3"
                 >
-                  <div className="w-28 text-sm">
-                    <p className="font-medium capitalize">{fmtDate(a.date)}</p>
-                    <p className="text-muted-foreground">
-                      {fromMinutes(a.startMin)}–{fromMinutes(a.endMin)}
-                    </p>
-                  </div>
+                  <span className={cn('size-2 rounded-full', statusDot[a.status])} />
+                  <span className="w-24 text-sm tabular-nums text-muted-foreground">
+                    {fromMinutes(a.startMin)}–{fromMinutes(a.endMin)}
+                  </span>
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">{a.clientSnapshot.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      {formatPhoneBR(a.clientSnapshot.phone)} · {a.services.map((s) => s.name).join(' + ')}
+                      {a.clientSnapshot.phone && `${formatPhoneBR(a.clientSnapshot.phone)} · `}
+                      {a.services.map((x) => x.name).join(' + ')}
                     </p>
                   </div>
                   <Badge variant="secondary">{a.professionalName}</Badge>
-                  <span className="text-sm font-medium">{formatBRL(a.totalCents)}</span>
+                  <span className="text-sm font-medium">{formatBRL(a.paidCents ?? a.totalCents)}</span>
                 </motion.li>
               ))}
             </ul>
           )}
-          <p className="mt-4 text-xs text-muted-foreground">A agenda completa (dia/semana, encaixe, conclusão) chega na Fase 1c.</p>
         </CardContent>
       </Card>
     </>

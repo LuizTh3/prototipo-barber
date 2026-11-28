@@ -73,15 +73,48 @@ service cloud.firestore {
         allow delete: if isOwner(t);
       }
 
-      // Dados pessoais de clientes: só a equipe da loja.
+      // Dados pessoais de clientes: só a equipe da loja. ID = telefone só com dígitos.
       match /clients/{id} {
-        allow read, write: if isMember(t);
+        allow read: if isMember(t);
+        allow create, update: if isMember(t)
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 60
+          && (!('notes' in request.resource.data) || request.resource.data.notes.size() <= 500);
+        // Exclusão a pedido do cliente (LGPD): só o dono.
+        allow delete: if isOwner(t);
       }
 
-      // Agendamentos: a equipe lê e altera; criação online passa pelo Worker (Fase 1).
+      // Agendamentos. Online: criados pelo Worker. Pelo painel: encaixe (walk_in) e bloqueio (block).
       match /appointments/{id} {
-        allow read, create, update: if isMember(t);
+        allow read: if isMember(t);
+        allow create: if isMember(t)
+          && request.resource.data.source in ['walk_in', 'block']
+          && request.resource.data.status == 'scheduled'
+          && request.resource.data.professionalId is string
+          && request.resource.data.slotKeys is list
+          && request.resource.data.date is string;
+        allow update: if (isMember(t) && validAppointmentUpdate()) || (isOwner(t) && validAnonymize());
         allow delete: if false; // cancela-se por status, nunca apagando
+      }
+
+      // LGPD: o dono pode apagar nome e telefone do histórico (mantém valores para o financeiro).
+      function validAnonymize() {
+        return onlyChanges(['clientSnapshot', 'clientId', 'updatedAt'])
+          && request.resource.data.clientId == ''
+          && request.resource.data.clientSnapshot.phone == '';
+      }
+
+      // Só muda status/pagamento; concluído, cancelado e faltou são finais (ver PENDENCIAS P20).
+      function validAppointmentUpdate() {
+        let before = resource.data.status;
+        let after = request.resource.data.status;
+        return onlyChanges(['status', 'paidCents', 'discountCents', 'paymentMethod', 'notes',
+                            'completedAt', 'canceledAt', 'canceledBy', 'noShowAt', 'updatedAt'])
+          && (before == after || before in ['scheduled', 'confirmed'])
+          && (after != 'completed' || (
+                request.resource.data.paidCents is int
+                && request.resource.data.paidCents >= 0
+                && request.resource.data.paymentMethod in ['pix', 'cash', 'credit', 'debit']));
       }
 
       // Horários ocupados: público para leitura (sem dados pessoais).
@@ -98,10 +131,32 @@ service cloud.firestore {
         allow delete: if isMember(t);
       }
 
-      // Agregados do dashboard: só o dono lê. Regras de escrita detalhadas na Fase 2.
-      match /stats/{id} {
+      // Totais do dia: só o dono lê. A equipe só escreve junto com a conclusão/falta de um
+      // agendamento, no mesmo lote, e os números precisam bater com ele (impede inflar o faturamento).
+      match /stats/{day} {
         allow read: if isOwner(t);
-        allow write: if false;
+        allow create, update: if isMember(t) && validStatsWrite(t, day);
+        allow delete: if false;
+      }
+
+      function validStatsWrite(t, day) {
+        let d = request.resource.data;
+        let path = /databases/$(database)/documents/tenants/$(t)/appointments/$(d.lastAppointmentId);
+        let after = getAfter(path).data;
+        let before = get(path).data;
+        let old = resource == null ? {} : resource.data;
+        let rev = old.get('revenueCents', 0);
+        let cnt = old.get('count', 0);
+        let ns = old.get('noShows', 0);
+        return day == 'daily_' + after.date
+          && after.source != 'block'
+          && before.status in ['scheduled', 'confirmed']
+          && (
+            (after.status == 'completed'
+              && d.revenueCents == rev + after.paidCents && d.count == cnt + 1 && d.get('noShows', 0) == ns)
+            || (after.status == 'no_show'
+              && d.get('noShows', 0) == ns + 1 && d.get('revenueCents', 0) == rev && d.get('count', 0) == cnt)
+          );
       }
     }
 

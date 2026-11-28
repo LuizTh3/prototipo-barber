@@ -129,3 +129,48 @@ export type CreateBookingInput = z.input<typeof createBookingSchema>;
 export const cancelBookingSchema = z.object({ token: z.string().min(16).max(128) });
 
 export const clientLookupSchema = z.object({ phone: phoneSchema });
+
+// ---------- Agenda interna (Fase 1c) ----------
+
+/** Encaixe pelo painel: telefone opcional (cliente de balcão). */
+export const walkInSchema = z.object({
+  professionalId: z.string().min(1),
+  serviceIds: z.array(z.string().min(1)).min(1, 'Escolha um serviço'),
+  date: dateSchema,
+  start: timeSchema,
+  name: z.string().trim().min(2, 'Informe o nome do cliente').max(60),
+  phone: z
+    .string()
+    .optional()
+    .transform((v, ctx) => {
+      if (!v || !v.replace(/\D/g, '')) return '';
+      const n = normalizePhoneBR(v);
+      if (!n) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Telefone inválido' });
+      return n ?? '';
+    }),
+  notes: z.string().trim().max(200).optional(),
+});
+export type WalkInInput = z.input<typeof walkInSchema>;
+
+/** Bloqueio de horário (almoço estendido, saída antecipada...). */
+export const blockSchema = z
+  .object({
+    professionalId: z.string().min(1),
+    date: dateSchema,
+    start: timeSchema,
+    end: timeSchema,
+    reason: z.string().trim().max(60).optional(),
+  })
+  .refine((b) => toMinutes(b.start) < toMinutes(b.end), { message: 'O fim precisa ser depois do início', path: ['end'] });
+
+export const clientSchema = z.object({
+  name: z.string().trim().min(2, 'Informe o nome').max(60),
+  phone: phoneSchema,
+  notes: z.string().trim().max(500, 'Máximo de 500 caracteres').optional(),
+});
+export type ClientInput = z.input<typeof clientSchema>;
+
+export const completeSchema = z.object({
+  paymentMethod: z.enum(['pix', 'cash', 'credit', 'debit']),
+  discountCents: z.number().int().min(0),
+});

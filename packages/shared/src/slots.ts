@@ -14,6 +14,16 @@ export function occupiedSlotKeys(startMin: number, durationMin: number, stepMin:
   return keys;
 }
 
+/**
+ * Como occupiedSlotKeys, mas aceita início fora da grade (encaixe/bloqueio pelo painel):
+ * ocupa todos os blocos que o intervalo toca.
+ */
+export function coveringSlotKeys(startMin: number, endMin: number, stepMin: number): string[] {
+  const keys: string[] = [];
+  for (let t = Math.floor(startMin / stepMin) * stepMin; t < endMin; t += stepMin) keys.push(slotKey(t));
+  return keys;
+}
+
 /** ID do documento-trava: {professionalId}_{YYYY-MM-DD}_{HHmm} */
 export function lockId(professionalId: string, date: string, key: string): string {
   return `${professionalId}_${date}_${key}`;

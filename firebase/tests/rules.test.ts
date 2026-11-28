@@ -4,7 +4,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, increment, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
@@ -78,9 +78,106 @@ describe('travas de horário (anti agendamento duplo)', () => {
     await assertFails(setDoc(doc(ownerA(), lock), { appointmentId: 'y' }));
   });
   it('agendamento NÃO pode ser apagado', async () => {
-    await assertSucceeds(setDoc(doc(barberA(), 'tenants/A/appointments/a1'), { status: 'scheduled' }));
+    await assertSucceeds(setDoc(doc(barberA(), 'tenants/A/appointments/a1'), walkIn));
     await assertFails(deleteDoc(doc(ownerA(), 'tenants/A/appointments/a1')));
   });
+});
+
+const walkIn = {
+  source: 'walk_in',
+  status: 'scheduled',
+  professionalId: 'p1',
+  date: '2026-11-28',
+  slotKeys: ['1000', '1015'],
+  totalCents: 4500,
+};
+
+describe('agenda interna', () => {
+  const appt = 'tenants/A/appointments/a2';
+  const stats = 'tenants/A/stats/daily_2026-11-28';
+
+  beforeEach(() =>
+    env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), appt), { ...walkIn, source: 'online' })),
+  );
+
+  it('equipe cria encaixe e bloqueio', async () => {
+    await assertSucceeds(setDoc(doc(barberA(), 'tenants/A/appointments/w1'), walkIn));
+    await assertSucceeds(setDoc(doc(barberA(), 'tenants/A/appointments/b1'), { ...walkIn, source: 'block' }));
+  });
+  it('equipe NÃO cria agendamento "online" (só o Worker)', () =>
+    assertFails(setDoc(doc(barberA(), 'tenants/A/appointments/x'), { ...walkIn, source: 'online' })));
+  it('confirma e cancela', async () => {
+    await assertSucceeds(updateDoc(doc(barberA(), appt), { status: 'confirmed' }));
+    await assertSucceeds(updateDoc(doc(barberA(), appt), { status: 'canceled', canceledBy: 'staff' }));
+  });
+  it('NÃO altera serviços/preço de um agendamento', () => assertFails(updateDoc(doc(barberA(), appt), { totalCents: 1 })));
+  it('concluir exige pagamento', () => assertFails(updateDoc(doc(barberA(), appt), { status: 'completed' })));
+
+  it('concluído é final', async () => {
+    await assertSucceeds(updateDoc(doc(barberA(), appt), { status: 'completed', paidCents: 4500, paymentMethod: 'pix' }));
+    await assertFails(updateDoc(doc(barberA(), appt), { status: 'scheduled' }));
+  });
+
+  it('conclusão + totais do dia no mesmo lote', async () => {
+    const db = barberA();
+    const b = writeBatch(db);
+    b.update(doc(db, appt), { status: 'completed', paidCents: 4000, discountCents: 500, paymentMethod: 'pix' });
+    b.set(doc(db, stats), { revenueCents: increment(4000), count: increment(1), lastAppointmentId: 'a2' }, { merge: true });
+    await assertSucceeds(b.commit());
+  });
+
+  it('totais inflados são recusados', async () => {
+    const db = barberA();
+    const b = writeBatch(db);
+    b.update(doc(db, appt), { status: 'completed', paidCents: 4000, paymentMethod: 'pix' });
+    b.set(doc(db, stats), { revenueCents: increment(99999), count: increment(1), lastAppointmentId: 'a2' }, { merge: true });
+    await assertFails(b.commit());
+  });
+
+  it('totais sem concluir o agendamento são recusados', () =>
+    assertFails(setDoc(doc(barberA(), stats), { revenueCents: 4000, count: 1, lastAppointmentId: 'a2' })));
+
+  it('falta soma em noShows sem faturamento', async () => {
+    const db = barberA();
+    const b = writeBatch(db);
+    b.update(doc(db, appt), { status: 'no_show' });
+    b.set(doc(db, stats), { noShows: increment(1), lastAppointmentId: 'a2' }, { merge: true });
+    await assertSucceeds(b.commit());
+  });
+
+  it('barbeiro NÃO lê os totais (só o dono)', () => assertFails(getDoc(doc(barberA(), stats))));
+});
+
+describe('clientes (LGPD)', () => {
+  const appt = 'tenants/A/appointments/a3';
+  beforeEach(() =>
+    env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), appt), {
+        ...walkIn,
+        source: 'online',
+        status: 'completed',
+        clientId: '5511987654321',
+        clientSnapshot: { name: 'João', phone: '+5511987654321' },
+      }),
+    ),
+  );
+
+  it('equipe edita observações do cliente', () =>
+    assertSucceeds(updateDoc(doc(barberA(), 'tenants/A/clients/c1'), { name: 'João', notes: 'Degradê baixo' })));
+  it('observação gigante é recusada', () =>
+    assertFails(updateDoc(doc(barberA(), 'tenants/A/clients/c1'), { notes: 'x'.repeat(501) })));
+  it('barbeiro NÃO exclui cliente', () => assertFails(deleteDoc(doc(barberA(), 'tenants/A/clients/c1'))));
+  it('dono exclui cliente', () => assertSucceeds(deleteDoc(doc(ownerA(), 'tenants/A/clients/c1'))));
+  it('dono anonimiza o histórico', () =>
+    assertSucceeds(
+      updateDoc(doc(ownerA(), appt), { clientId: '', clientSnapshot: { name: 'Cliente removido', phone: '' } }),
+    ));
+  it('anonimizar NÃO permite mexer no valor', () =>
+    assertFails(
+      updateDoc(doc(ownerA(), appt), { clientId: '', clientSnapshot: { name: 'X', phone: '' }, paidCents: 1 }),
+    ));
+  it('barbeiro NÃO anonimiza', () =>
+    assertFails(updateDoc(doc(barberA(), appt), { clientId: '', clientSnapshot: { name: 'X', phone: '' } })));
 });
 
 describe('barbeiros e folgas', () => {

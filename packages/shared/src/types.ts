@@ -104,22 +104,74 @@ export interface AppointmentService {
   durationMin: number;
 }
 
+/**
+ * online = cliente pela página pública; walk_in = encaixe pelo painel;
+ * block = bloqueio de horário (sem cliente; ocupa a agenda do barbeiro).
+ */
+export type AppointmentSource = 'online' | 'walk_in' | 'block';
+
+export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
+  pix: 'Pix',
+  cash: 'Dinheiro',
+  credit: 'Crédito',
+  debit: 'Débito',
+};
+
+export const STATUS_LABELS: Record<AppointmentStatus, string> = {
+  scheduled: 'Agendado',
+  confirmed: 'Confirmado',
+  completed: 'Concluído',
+  canceled: 'Cancelado',
+  no_show: 'Faltou',
+};
+
 export interface Appointment {
   professionalId: string;
   professionalName: string;
+  /** Telefone só com dígitos ("5511987654321"); vazio quando não informado. */
   clientId: string;
   clientSnapshot: { name: string; phone: string };
   services: AppointmentService[];
   date: string; // YYYY-MM-DD local
   startMin: number; // minutos do dia, local
   endMin: number;
-  start: string; // ISO UTC
+  start: string; // ISO UTC (no Firestore: Timestamp)
   end: string;
   slotKeys: string[];
   status: AppointmentStatus;
   totalCents: number;
-  source: 'online' | 'walk_in' | 'admin';
+  source: AppointmentSource;
+  notes?: string;
+  // Preenchidos ao concluir:
+  discountCents?: number;
+  paidCents?: number;
+  paymentMethod?: PaymentMethod;
+  canceledBy?: 'client' | 'staff';
 }
+
+/** Cliente da barbearia (tenants/{t}/clients/{telefone só dígitos}). */
+export interface Client {
+  name: string;
+  phone: string; // E.164
+  notes?: string;
+  visits?: number;
+  noShows?: number;
+  /** Agendamentos futuros (para o limite por telefone). */
+  upcoming?: { id: string; start: string }[];
+}
+
+/** Totais do dia (tenants/{t}/stats/daily_{YYYY-MM-DD}), alimentados ao concluir/registrar falta. */
+export interface DailyStats {
+  revenueCents: number;
+  count: number;
+  noShows: number;
+  byProfessional?: Record<string, { count: number; revenueCents: number }>;
+  byService?: Record<string, { count: number; revenueCents: number }>;
+  byPayment?: Partial<Record<PaymentMethod, number>>;
+  lastAppointmentId: string;
+}
+
+export const statsDocId = (date: string) => `daily_${date}`;
 
 export const DEFAULT_BOOKING_RULES: BookingRules = {
   slotStepMin: 15,
