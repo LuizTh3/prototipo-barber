@@ -15,6 +15,7 @@ let env: RulesTestEnvironment;
 const ownerA = () => env.authenticatedContext('ownerA', { tenantId: 'A', role: 'owner' }).firestore();
 const barberA = () => env.authenticatedContext('barberA', { tenantId: 'A', role: 'barber' }).firestore();
 const ownerB = () => env.authenticatedContext('ownerB', { tenantId: 'B', role: 'owner' }).firestore();
+const superAdmin = () => env.authenticatedContext('root', { superAdmin: true }).firestore();
 const noTenant = () => env.authenticatedContext('loose').firestore();
 const anon = () => env.unauthenticatedContext().firestore();
 
@@ -266,6 +267,23 @@ describe('barbeiros e folgas', () => {
     assertFails(updateDoc(doc(barberA(), 'tenants/A'), { messageTemplates: { confirmation: 'oi' } })));
   it('dono atualiza regras de agendamento', () =>
     assertSucceeds(updateDoc(doc(ownerA(), 'tenants/A'), { bookingRules: { slotStepMin: 30 } })));
+});
+
+describe('assinaturas (super admin)', () => {
+  const sub = { status: 'active', plan: 'monthly', paidUntil: '2026-12-28' };
+  it('super admin estende a loja', () => assertSucceeds(updateDoc(doc(superAdmin(), 'tenants/A'), sub)));
+  it('super admin NÃO altera dados da loja', () => assertFails(updateDoc(doc(superAdmin(), 'tenants/A'), { name: 'X' })));
+  it('data inválida é recusada', () =>
+    assertFails(updateDoc(doc(superAdmin(), 'tenants/A'), { ...sub, paidUntil: 'amanhã' })));
+  it('dono NÃO estende a própria loja', () => assertFails(updateDoc(doc(ownerA(), 'tenants/A'), { paidUntil: '2030-01-01' })));
+  it('dono NÃO lê a cobrança', () => assertFails(getDoc(doc(ownerA(), 'billing/A'))));
+  it('super admin grava a cobrança', () => assertSucceeds(setDoc(doc(superAdmin(), 'billing/A'), { priceCents: 3500 })));
+  it('histórico não se apaga', async () => {
+    await assertSucceeds(setDoc(doc(superAdmin(), 'billing/A/events/e1'), { type: 'payment', amountCents: 3500 }));
+    await assertFails(deleteDoc(doc(superAdmin(), 'billing/A/events/e1')));
+    await assertFails(updateDoc(doc(superAdmin(), 'billing/A/events/e1'), { amountCents: 1 }));
+    await assertSucceeds(updateDoc(doc(superAdmin(), 'billing/A/events/e1'), { reversedBy: 'e2' }));
+  });
 });
 
 describe('caminhos fora do modelo', () => {

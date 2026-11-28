@@ -3,6 +3,7 @@ import { WEEKDAYS, type Weekday } from './types';
 import { toMinutes } from './time';
 import { normalizePhoneBR } from './phone';
 import { DEFAULT_TIMEZONE, timezoneSchema } from './timezones';
+import { billingContactSchema, DEFAULT_TRIAL_DAYS, PLAN_IDS, type PlanId } from './billing';
 
 export const slugSchema = z
   .string()
@@ -20,6 +21,12 @@ export const createTenantSchema = z.object({
   ownerEmail: z.string().email(),
   timezone: timezoneSchema.default(DEFAULT_TIMEZONE),
   phone: z.string().max(20).optional(),
+  plan: z.enum(PLAN_IDS as [PlanId, ...PlanId[]]).default('trial'),
+  /** Dias ativos a partir de hoje (0 = sem vencimento, para cortesia). */
+  activeDays: z.number().int().min(0).max(3650).default(DEFAULT_TRIAL_DAYS),
+  /** Valor combinado por período (centavos). Sem valor = preço de tabela. */
+  priceCents: z.number().int().min(0).optional(),
+  contact: billingContactSchema.optional(),
 });
 export type CreateTenantInput = z.infer<typeof createTenantSchema>;
 

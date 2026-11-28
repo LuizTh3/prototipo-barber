@@ -1,5 +1,9 @@
 import {
+  addDays,
   createTenantSchema,
+  PLANS,
+  type BillingEvent,
+  type BillingInfo,
   DEFAULT_BOOKING_RULES,
   nowInTz,
   setRoleSchema,
@@ -126,15 +130,31 @@ app.post('/admin/tenants', requireAuth, requireSuperAdmin, async (c) => {
 
   const fs = new Firestore(c.env);
   const tenantId = randomId();
+  const today = nowInTz(input.timezone).date;
+  const paidUntil = input.activeDays > 0 ? addDays(today, input.activeDays) : null;
   const tenant: Omit<Tenant, 'createdAt'> = {
     name: input.name,
     slug: input.slug,
     timezone: input.timezone,
     phone: input.phone,
-    plan: 'free',
+    plan: input.plan,
     status: 'active',
+    paidUntil,
     bookingRules: DEFAULT_BOOKING_RULES,
     ownerUid: owner.uid,
+  };
+  const billing: BillingInfo = {
+    contact: input.contact ?? {},
+    priceCents: input.priceCents ?? PLANS[input.plan].priceCents,
+  };
+  const created: BillingEvent = {
+    type: 'create',
+    at: new Date().toISOString(),
+    by: c.get('user').email ?? 'super admin',
+    plan: input.plan,
+    days: input.activeDays,
+    fromDate: null,
+    toDate: paidUntil,
   };
 
   try {
@@ -143,6 +163,8 @@ app.post('/admin/tenants', requireAuth, requireSuperAdmin, async (c) => {
       fs.create(`slugs/${input.slug}`, { tenantId }),
       fs.create(`tenants/${tenantId}`, tenant, ['createdAt']),
       fs.merge(`users/${owner.uid}`, { tenantId, role: 'owner', email: owner.email }, ['updatedAt']),
+      fs.create(`billing/${tenantId}`, billing as unknown as Record<string, unknown>, ['updatedAt']),
+      fs.create(`billing/${tenantId}/events/${randomId()}`, created as unknown as Record<string, unknown>),
     ]);
   } catch (e) {
     if (e instanceof FirestoreError && (e.grpcStatus === 'FAILED_PRECONDITION' || e.grpcStatus === 'ALREADY_EXISTS')) {

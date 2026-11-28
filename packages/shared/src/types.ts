@@ -1,3 +1,4 @@
+import type { PlanId } from './billing';
 /** Papéis dentro de uma barbearia (gravados como custom claim `role`). */
 export type Role = 'owner' | 'barber';
 
@@ -8,7 +9,8 @@ export interface AuthClaims {
   superAdmin?: boolean;
 }
 
-export type TenantStatus = 'active' | 'suspended';
+/** Status manual. Vencimento e bloqueio por falta de pagamento são calculados (billing.ts). */
+export type TenantStatus = 'active' | 'suspended' | 'closed';
 
 export type Weekday = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
 /** Índice = Date.getUTCDay() */
@@ -56,8 +58,13 @@ export interface Tenant {
   phone?: string;
   address?: string;
   logoUrl?: string;
-  plan: 'free';
+  /** 'free' = lojas antigas, antes das assinaturas. */
+  plan: PlanId | 'free';
   status: TenantStatus;
+  /** Ativa até (YYYY-MM-DD, fuso da loja). Sem valor = sem vencimento. Só o super admin altera. */
+  paidUntil?: string | null;
+  /** Tolerância própria após o vencimento (padrão: DEFAULT_GRACE_DAYS). */
+  graceDays?: number;
   /** Modelos de mensagem personalizados (vazio = padrão). */
   messageTemplates?: { confirmation?: string };
   bookingRules: BookingRules;

@@ -20,6 +20,8 @@ const TimeOffPage = lazy(() => import('./pages/admin/TimeOffPage'));
 const SettingsPage = lazy(() => import('./pages/admin/SettingsPage'));
 const TeamPage = lazy(() => import('./pages/admin/TeamPage'));
 const PlatformPage = lazy(() => import('./pages/platform/PlatformPage'));
+const PlatformLayout = lazy(() => import('./pages/platform/PlatformLayout'));
+const TenantDetailPage = lazy(() => import('./pages/platform/TenantDetailPage'));
 
 export function App() {
   return (
@@ -54,10 +56,13 @@ export function App() {
           path="/plataforma"
           element={
             <RequireSuperAdmin>
-              <PlatformPage />
+              <PlatformLayout />
             </RequireSuperAdmin>
           }
-        />
+        >
+          <Route index element={<PlatformPage />} />
+          <Route path="lojas/:id" element={<TenantDetailPage />} />
+        </Route>
 
         <Route path="*" element={<p className="p-8 text-center">Página não encontrada.</p>} />
       </Routes>

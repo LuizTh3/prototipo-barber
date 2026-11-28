@@ -38,6 +38,17 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Cobrança das lojas: contato, valor, notas e histórico. Só o super admin.
+    match /billing/{t} {
+      allow read, write: if isSuperAdmin();
+      match /events/{id} {
+        allow read, create: if isSuperAdmin();
+        // Histórico não se apaga; só marca o estorno.
+        allow update: if isSuperAdmin() && onlyChanges(['reversedBy']);
+        allow delete: if false;
+      }
+    }
+
     match /tenants/{t} {
       allow get: if isMember(t) || isSuperAdmin();
       allow list: if isSuperAdmin();
@@ -50,6 +61,15 @@ service cloud.firestore {
         && (!('theme' in request.resource.data) || request.resource.data.theme in ['cobre', 'verde'])
         && (!('messageTemplates' in request.resource.data)
             || request.resource.data.messageTemplates.get('confirmation', '').size() <= 1000);
+      // Super admin cuida da assinatura (docs/PLATAFORMA-ADMIN.md). O dono não mexe nesses campos.
+      allow update: if isSuperAdmin()
+        && onlyChanges(['status', 'plan', 'paidUntil', 'graceDays'])
+        && request.resource.data.status in ['active', 'suspended', 'closed']
+        && request.resource.data.plan in ['free', 'trial', 'monthly', 'semiannual', 'annual', 'courtesy']
+        && (request.resource.data.get('paidUntil', null) == null
+            || request.resource.data.paidUntil.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'))
+        && (!('graceDays' in request.resource.data)
+            || (request.resource.data.graceDays is int && request.resource.data.graceDays >= 0 && request.resource.data.graceDays <= 90));
 
       // Catálogo: leitura pública (a página pública usa o Worker com cache,
       // mas a leitura direta também é permitida).

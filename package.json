@@ -21,7 +21,8 @@
     "deploy:worker": "npm run deploy -w @barber/worker -- --env production",
     "demo": "node scripts/demo-shop.mjs",
     "secret:sa": "node scripts/set-worker-secret.mjs",
-    "set-timezone": "node scripts/set-timezone.mjs"
+    "set-timezone": "node scripts/set-timezone.mjs",
+    "platform:demo": "node scripts/platform-demo.mjs"
   },
   "devDependencies": {
     "typescript": "^5.9.0",
