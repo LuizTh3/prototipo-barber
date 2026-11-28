@@ -32,7 +32,8 @@ service cloud.firestore {
       allow create, delete: if false; // só o Worker
       // Dono edita dados da loja, mas não plano, status, slug nem dono.
       allow update: if isOwner(t)
-        && onlyChanges(['name', 'phone', 'address', 'logoUrl', 'timezone', 'bookingRules']);
+        && onlyChanges(['name', 'phone', 'address', 'logoUrl', 'timezone', 'bookingRules', 'theme'])
+        && (!('theme' in request.resource.data) || request.resource.data.theme in ['cobre', 'verde']);
 
       // Catálogo: leitura pública (a página pública usa o Worker com cache,
       // mas a leitura direta também é permitida).
@@ -48,19 +49,28 @@ service cloud.firestore {
         allow delete: if isOwner(t);
       }
 
+      // Barbeiros (com expediente semanal embutido em `weekly`).
       match /professionals/{id} {
         allow read: if true;
-        allow write: if isOwner(t);
+        allow write: if isOwner(t)
+          && request.resource.data.name is string
+          && request.resource.data.active is bool
+          && request.resource.data.serviceIds is list
+          && request.resource.data.commissionPct is number
+          && request.resource.data.commissionPct >= 0
+          && request.resource.data.commissionPct <= 100
+          && request.resource.data.weekly is map;
+        allow delete: if isOwner(t);
       }
 
-      match /schedules/{professionalId} {
-        allow read: if true;
-        allow write: if isOwner(t);
-      }
-
+      // Folgas por dias inteiros. professionalId null = loja inteira.
       match /timeOff/{id} {
         allow read: if true;
-        allow write: if isOwner(t);
+        allow write: if isOwner(t)
+          && request.resource.data.startDate is string
+          && request.resource.data.endDate is string
+          && request.resource.data.startDate <= request.resource.data.endDate;
+        allow delete: if isOwner(t);
       }
 
       // Dados pessoais de clientes: só a equipe da loja.

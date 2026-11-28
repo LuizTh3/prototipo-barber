@@ -1,15 +1,20 @@
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { RequireSuperAdmin, RequireTenant } from './auth/guards';
-import { FullPageSpinner } from './components/ui';
+import { FullPageSpinner } from './components/common';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { NoTenantPage } from './pages/NoTenantPage';
-import { PublicBookingPage } from './pages/public/PublicBookingPage';
 
-// Painel e área da plataforma em bundles separados: a página pública fica leve.
+// Cada área em seu próprio bundle: a página pública não carrega o painel (nem o SDK do Firestore).
+const PublicBookingPage = lazy(() => import('./pages/public/PublicBookingPage'));
+const ManageBookingPage = lazy(() => import('./pages/public/ManageBookingPage'));
 const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'));
 const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'));
+const ServicesPage = lazy(() => import('./pages/admin/ServicesPage'));
+const ProfessionalsPage = lazy(() => import('./pages/admin/ProfessionalsPage'));
+const TimeOffPage = lazy(() => import('./pages/admin/TimeOffPage'));
+const SettingsPage = lazy(() => import('./pages/admin/SettingsPage'));
 const TeamPage = lazy(() => import('./pages/admin/TeamPage'));
 const PlatformPage = lazy(() => import('./pages/platform/PlatformPage'));
 
@@ -21,6 +26,7 @@ export function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/sem-loja" element={<NoTenantPage />} />
         <Route path="/b/:slug" element={<PublicBookingPage />} />
+        <Route path="/b/:slug/agendamento/:appointmentId" element={<ManageBookingPage />} />
 
         <Route
           path="/admin"
@@ -31,7 +37,11 @@ export function App() {
           }
         >
           <Route index element={<DashboardPage />} />
-          <Route path="equipe" element={<TeamPage />} />
+          <Route path="servicos" element={<ServicesPage />} />
+          <Route path="barbeiros" element={<ProfessionalsPage />} />
+          <Route path="folgas" element={<TimeOffPage />} />
+          <Route path="configuracoes" element={<SettingsPage />} />
+          <Route path="acessos" element={<TeamPage />} />
         </Route>
 
         <Route

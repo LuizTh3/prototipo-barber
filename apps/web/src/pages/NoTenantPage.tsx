@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { useAuth } from '../auth/AuthProvider';
-import { Button, Card } from '../components/ui';
+import { useAuth } from '@/auth/AuthProvider';
+import { Spinner } from '@/components/common';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 /** Usuário logado, mas ainda sem vínculo com uma barbearia. */
 export function NoTenantPage() {
@@ -10,16 +12,19 @@ export function NoTenantPage() {
 
   if (!user) return <Navigate to="/login" replace />;
   if (claims.tenantId) return <Navigate to="/admin" replace />;
+  if (claims.superAdmin) return <Navigate to="/plataforma" replace />;
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <Card className="max-w-md space-y-4 text-center">
-        <h1 className="text-xl font-semibold">Conta sem barbearia vinculada</h1>
-        <p className="text-sm text-zinc-600">
-          Você entrou como <strong>{user.email}</strong>. Peça ao dono da barbearia (ou ao suporte) para vincular este
-          e-mail. Depois, clique em “Verificar novamente”.
-        </p>
-        <div className="flex justify-center gap-3">
+    <main className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
+      <Card className="max-w-md text-center">
+        <CardHeader>
+          <CardTitle>Conta sem barbearia vinculada</CardTitle>
+          <CardDescription>
+            Você entrou como <strong>{user.email}</strong>. Peça ao dono da barbearia (ou ao suporte) para vincular este
+            e-mail e clique em “Verificar novamente”.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex justify-center gap-3">
           <Button
             disabled={checking}
             onClick={async () => {
@@ -28,12 +33,12 @@ export function NoTenantPage() {
               setChecking(false);
             }}
           >
-            Verificar novamente
+            {checking && <Spinner />} Verificar novamente
           </Button>
-          <button className="rounded-lg border border-zinc-300 px-4 py-2 text-sm" onClick={() => void logout()}>
+          <Button variant="outline" onClick={() => void logout()}>
             Sair
-          </button>
-        </div>
+          </Button>
+        </CardContent>
       </Card>
     </main>
   );

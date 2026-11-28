@@ -83,6 +83,27 @@ describe('travas de horário (anti agendamento duplo)', () => {
   });
 });
 
+describe('barbeiros e folgas', () => {
+  const pro = { name: 'Zé', active: true, serviceIds: ['s1'], commissionPct: 40, weekly: {}, order: 0 };
+  it('dono cadastra barbeiro', () => assertSucceeds(setDoc(doc(ownerA(), 'tenants/A/professionals/p1'), pro)));
+  it('comissão acima de 100% é recusada', () =>
+    assertFails(setDoc(doc(ownerA(), 'tenants/A/professionals/p2'), { ...pro, commissionPct: 150 })));
+  it('barbeiro NÃO cadastra barbeiro', () => assertFails(setDoc(doc(barberA(), 'tenants/A/professionals/p3'), pro)));
+  it('público lê barbeiros', () => assertSucceeds(getDoc(doc(anon(), 'tenants/A/professionals/p1'))));
+  it('dono cria folga válida', () =>
+    assertSucceeds(
+      setDoc(doc(ownerA(), 'tenants/A/timeOff/f1'), { professionalId: null, startDate: '2026-12-25', endDate: '2026-12-25' }),
+    ));
+  it('folga com fim antes do início é recusada', () =>
+    assertFails(
+      setDoc(doc(ownerA(), 'tenants/A/timeOff/f2'), { professionalId: null, startDate: '2026-12-25', endDate: '2026-12-20' }),
+    ));
+  it('dono escolhe tema válido', () => assertSucceeds(updateDoc(doc(ownerA(), 'tenants/A'), { theme: 'verde' })));
+  it('tema inexistente é recusado', () => assertFails(updateDoc(doc(ownerA(), 'tenants/A'), { theme: 'rosa' })));
+  it('dono atualiza regras de agendamento', () =>
+    assertSucceeds(updateDoc(doc(ownerA(), 'tenants/A'), { bookingRules: { slotStepMin: 30 } })));
+});
+
 describe('caminhos fora do modelo', () => {
   it('coleção desconhecida é negada', () => assertFails(setDoc(doc(ownerA(), 'qualquer/coisa'), { a: 1 })));
 });

@@ -1,0 +1,187 @@
+import { DEFAULT_BOOKING_RULES, tenantProfileSchema, THEMES, type BookingRules, type ThemeName } from '@barber/shared';
+import { Check } from 'lucide-react';
+import { motion } from 'motion/react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { ModeToggle, useAppearance } from '@/lib/theme';
+import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
+import { FormField, NativeSelect, PageHeader, Spinner, TextField } from '@/components/common';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useTenant, useUpdateTenant } from '@/data/tenantData';
+
+export default function SettingsPage() {
+  const { data: tenant } = useTenant();
+  const update = useUpdateTenant();
+  const [form, setForm] = useState({ name: '', phone: '', address: '' });
+  const [rules, setRules] = useState<BookingRules>(DEFAULT_BOOKING_RULES);
+  const [theme, setThemeChoice] = useState<ThemeName>('cobre');
+  const { setTheme } = useAppearance();
+
+  useEffect(() => {
+    if (!tenant) return;
+    setForm({ name: tenant.name, phone: tenant.phone ?? '', address: tenant.address ?? '' });
+    setRules({ ...DEFAULT_BOOKING_RULES, ...tenant.bookingRules });
+    setThemeChoice(tenant.theme ?? 'cobre');
+  }, [tenant]);
+
+  // Pré-visualização ao vivo; ao sair sem salvar, volta ao tema salvo.
+  useEffect(() => {
+    setTheme(theme);
+  }, [theme, setTheme]);
+  useEffect(() => () => setTheme(tenant?.theme ?? 'cobre'), [tenant?.theme, setTheme]);
+
+  if (!tenant) return <Skeleton className="h-96 rounded-xl" />;
+
+  const setRule = (k: keyof BookingRules, factor = 1) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setRules((r) => ({ ...r, [k]: Math.round(Number(e.target.value) * factor) }));
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const parsed = tenantProfileSchema.safeParse({
+      name: form.name,
+      phone: form.phone || undefined,
+      address: form.address || undefined,
+      theme,
+      bookingRules: rules,
+    });
+    if (!parsed.success) return toast.error(parsed.error.issues[0]!.message);
+    update.mutate(parsed.data, {
+      onSuccess: () => toast.success('Configurações salvas'),
+      onError: (err) => toast.error(err.message),
+    });
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="grid gap-6">
+      <PageHeader
+        title="Configurações"
+        description={`Endereço público: /b/${tenant.slug}`}
+        action={
+          <Button type="submit" disabled={update.isPending}>
+            {update.isPending && <Spinner />} Salvar alterações
+          </Button>
+        }
+      />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Dados da barbearia</CardTitle>
+          <CardDescription>Aparecem na página de agendamento.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <TextField label="Nome" name="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <TextField
+            label="Telefone / WhatsApp"
+            name="phone"
+            value={form.phone}
+            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+          />
+          <TextField
+            label="Endereço"
+            name="address"
+            className="sm:col-span-2"
+            value={form.address}
+            onChange={(e) => setForm({ ...form, address: e.target.value })}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Aparência</CardTitle>
+          <CardDescription>
+            Tema da barbearia, usado no painel e na página de agendamento. Claro/escuro é escolhido por cada pessoa no próprio
+            aparelho.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
+          {THEMES.map((t) => {
+            const on = theme === t.value;
+            return (
+              <motion.button
+                key={t.value}
+                type="button"
+                whileTap={{ scale: 0.98 }}
+                onClick={() => setThemeChoice(t.value)}
+                aria-pressed={on}
+                className={cn(
+                  'relative flex items-center gap-3 rounded-xl border p-3 text-left transition-colors',
+                  on ? 'border-primary' : 'hover:border-primary/40',
+                )}
+              >
+                {on && (
+                  <motion.span
+                    layoutId="theme-active"
+                    className="absolute inset-0 rounded-xl bg-accent"
+                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                  />
+                )}
+                <span className="relative size-8 rounded-full ring-2 ring-background" style={{ background: t.swatch }} />
+                <span className="relative font-medium">{t.label}</span>
+                {on && <Check className="relative ml-auto size-4 text-primary" />}
+              </motion.button>
+            );
+          })}
+          <ModeToggle />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Regras do agendamento online</CardTitle>
+          <CardDescription>Valem para os clientes que agendam pela página pública.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Intervalo entre horários" htmlFor="step" hint="De quanto em quanto tempo os horários são oferecidos.">
+            <NativeSelect id="step" value={rules.slotStepMin} onChange={setRule('slotStepMin')}>
+              {[10, 15, 20, 30].map((m) => (
+                <option key={m} value={m}>
+                  A cada {m} min
+                </option>
+              ))}
+            </NativeSelect>
+          </FormField>
+          <TextField
+            label="Antecedência mínima (horas)"
+            name="minAdvance"
+            type="number"
+            min={0}
+            step={0.5}
+            value={rules.minAdvanceMin / 60}
+            onChange={setRule('minAdvanceMin', 60)}
+          />
+          <TextField
+            label="Agendar até quantos dias à frente"
+            name="maxAdvance"
+            type="number"
+            min={1}
+            max={180}
+            value={rules.maxAdvanceDays}
+            onChange={setRule('maxAdvanceDays')}
+          />
+          <TextField
+            label="Cliente pode cancelar até (horas antes)"
+            name="cancelUntil"
+            type="number"
+            min={0}
+            step={0.5}
+            value={rules.cancelUntilMin / 60}
+            onChange={setRule('cancelUntilMin', 60)}
+          />
+          <TextField
+            label="Agendamentos futuros por telefone"
+            name="maxUpcoming"
+            type="number"
+            min={1}
+            max={10}
+            value={rules.maxUpcomingPerPhone}
+            onChange={setRule('maxUpcomingPerPhone')}
+            hint="Evita que uma pessoa reserve vários horários."
+          />
+        </CardContent>
+      </Card>
+    </form>
+  );
+}

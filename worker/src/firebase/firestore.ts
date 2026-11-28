@@ -70,6 +70,20 @@ export class Firestore {
     }
   }
 
+  /** Lê vários documentos numa única chamada. Ausentes voltam como null, na mesma ordem. */
+  async batchGet<T = Record<string, unknown>>(paths: string[]): Promise<((T & { id: string }) | null)[]> {
+    if (paths.length === 0) return [];
+    const rows = await this.call<{ found?: { name: string; fields?: FsFields }; missing?: string }[]>(
+      `${this.base}/${this.root}:batchGet`,
+      { method: 'POST', body: JSON.stringify({ documents: paths.map((p) => this.name(p)) }) },
+    );
+    const byName = new Map<string, (T & { id: string })>();
+    for (const r of rows) {
+      if (r.found) byName.set(r.found.name, { id: r.found.name.split('/').pop()!, ...(fromFields(r.found.fields ?? {}) as T) });
+    }
+    return paths.map((p) => byName.get(this.name(p)) ?? null);
+  }
+
   /** Grava várias operações de forma ATÔMICA: ou todas aplicam, ou nenhuma. */
   async commit(writes: Write[]): Promise<void> {
     await this.call(`${this.base}/${this.root}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
@@ -108,6 +122,25 @@ export class Firestore {
       ...(serverTimeFields.length && {
         updateTransforms: serverTimeFields.map((f) => ({ fieldPath: f, setToServerValue: 'REQUEST_TIME' as const })),
       }),
+    };
+  }
+
+  remove(path: string): Write {
+    return { delete: this.name(path) };
+  }
+
+  /** Adiciona/remove valores de um array sem ler o documento antes (cria o doc se não existir). */
+  arrayOp(path: string, field: string, op: 'add' | 'remove', values: unknown[]): Write {
+    const fsValues = values.map((v) => toFields({ v }).v!);
+    return {
+      transform: {
+        document: this.name(path),
+        fieldTransforms: [
+          op === 'add'
+            ? { fieldPath: field, appendMissingElements: { values: fsValues } }
+            : { fieldPath: field, removeAllFromArray: { values: fsValues } },
+        ],
+      },
     };
   }
 

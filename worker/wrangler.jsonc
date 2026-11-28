@@ -3,6 +3,8 @@
   "name": "barber-api",
   "main": "src/index.ts",
   "compatibility_date": "2025-06-01",
+  // Porta fixa: o front espera a API em http://localhost:8787 (VITE_API_URL).
+  "dev": { "port": 8787 },
   "vars": {
     // ID do projeto Firebase. "demo-barber" = só emuladores.
     "FIREBASE_PROJECT_ID": "demo-barber",

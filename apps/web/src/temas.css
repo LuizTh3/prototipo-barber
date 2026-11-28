@@ -1,0 +1,223 @@
+/* =========================================================
+   Temas da aplicação: cobre e verde-garrafa
+   Uso: <html data-theme="cobre" data-mode="light">
+        data-theme: cobre | verde
+        data-mode:  light | dark
+   ========================================================= */
+
+
+/* =========================================================
+   TEMA COBRE · CLARO
+   ========================================================= */
+:root,
+[data-theme="cobre"][data-mode="light"] {
+  /* Fundos */
+  --color-bg:              #FAF8F5;
+  --color-surface:         #FFFFFF;
+  --color-surface-raised:  #FFFFFF;
+  --color-surface-hover:   #F3EFEA;
+
+  /* Texto */
+  --color-text:            #1E1A16;
+  --color-text-secondary:  #6B625A;
+  --color-text-muted:      #8F867C;
+  --color-text-disabled:   #B8B0A6;
+
+  /* Bordas */
+  --color-border:          #E8E2DA;
+  --color-border-strong:   #D4CCC1;
+
+  /* Primária */
+  --color-primary:         #A8582A;
+  --color-primary-hover:   #8E4921;
+  --color-primary-soft:    #F5E6DC;
+  --color-on-primary:      #FFFFFF;
+  --color-focus-ring:      rgba(168, 88, 42, 0.35);
+
+  /* Sucesso */
+  --color-success:         #2F8A57;
+  --color-success-bg:      #E2F2E8;
+  --color-success-text:    #2F8A57;
+
+  /* Alerta */
+  --color-warning:         #B98900;
+  --color-warning-bg:      #FBF1D6;
+  --color-warning-text:    #8A6600;
+
+  /* Erro */
+  --color-danger:          #C42B2B;
+  --color-danger-bg:       #FBE5E5;
+  --color-danger-text:     #C42B2B;
+
+  /* Sombra */
+  --shadow-color:          rgba(30, 26, 22, 0.08);
+}
+
+
+/* =========================================================
+   TEMA COBRE · ESCURO
+   ========================================================= */
+[data-theme="cobre"][data-mode="dark"] {
+  /* Fundos */
+  --color-bg:              #141210;
+  --color-surface:         #1C1916;
+  --color-surface-raised:  #25211D;
+  --color-surface-hover:   #2A2520;
+
+  /* Texto */
+  --color-text:            #EDE8E2;
+  --color-text-secondary:  #A39A90;
+  --color-text-muted:      #7D756C;
+  --color-text-disabled:   #5A534C;
+
+  /* Bordas */
+  --color-border:          #34302A;
+  --color-border-strong:   #4A443C;
+
+  /* Primária */
+  --color-primary:         #E0915A;
+  --color-primary-hover:   #EAA574;
+  --color-primary-soft:    #3A2A1F;
+  --color-on-primary:      #141210;
+  --color-focus-ring:      rgba(224, 145, 90, 0.40);
+
+  /* Sucesso */
+  --color-success:         #5BC48A;
+  --color-success-bg:      #17301F;
+  --color-success-text:    #5BC48A;
+
+  /* Alerta */
+  --color-warning:         #E5B93C;
+  --color-warning-bg:      #33290E;
+  --color-warning-text:    #E5B93C;
+
+  /* Erro */
+  --color-danger:          #F06B6B;
+  --color-danger-bg:       #3A1A1A;
+  --color-danger-text:     #F06B6B;
+
+  /* Sombra */
+  --shadow-color:          rgba(0, 0, 0, 0.40);
+}
+
+
+/* =========================================================
+   TEMA VERDE-GARRAFA · CLARO
+   ========================================================= */
+[data-theme="verde"][data-mode="light"] {
+  /* Fundos */
+  --color-bg:              #F8F7F4;
+  --color-surface:         #FFFFFF;
+  --color-surface-raised:  #FFFFFF;
+  --color-surface-hover:   #F0EFEA;
+
+  /* Texto */
+  --color-text:            #1A1D1B;
+  --color-text-secondary:  #63675F;
+  --color-text-muted:      #878B83;
+  --color-text-disabled:   #B3B6AF;
+
+  /* Bordas */
+  --color-border:          #E3E1DA;
+  --color-border-strong:   #CFCCC3;
+
+  /* Primária */
+  --color-primary:         #1F5C4A;
+  --color-primary-hover:   #174838;
+  --color-primary-soft:    #DDEBE5;
+  --color-on-primary:      #FFFFFF;
+  --color-focus-ring:      rgba(31, 92, 74, 0.35);
+
+  /* Sucesso (verde-lima, para não confundir com a primária) */
+  --color-success:         #4A7A12;
+  --color-success-bg:      #EAF3D9;
+  --color-success-text:    #4A7A12;
+
+  /* Alerta */
+  --color-warning:         #B98900;
+  --color-warning-bg:      #FBF1D6;
+  --color-warning-text:    #8A6600;
+
+  /* Erro */
+  --color-danger:          #C42B2B;
+  --color-danger-bg:       #FBE5E5;
+  --color-danger-text:     #C42B2B;
+
+  /* Sombra */
+  --shadow-color:          rgba(26, 29, 27, 0.08);
+}
+
+
+/* =========================================================
+   TEMA VERDE-GARRAFA · ESCURO
+   ========================================================= */
+[data-theme="verde"][data-mode="dark"] {
+  /* Fundos */
+  --color-bg:              #101412;
+  --color-surface:         #171C19;
+  --color-surface-raised:  #1F2522;
+  --color-surface-hover:   #232A26;
+
+  /* Texto */
+  --color-text:            #E8ECE9;
+  --color-text-secondary:  #9AA49E;
+  --color-text-muted:      #758079;
+  --color-text-disabled:   #535C56;
+
+  /* Bordas */
+  --color-border:          #2A322E;
+  --color-border-strong:   #3E4842;
+
+  /* Primária */
+  --color-primary:         #5FB89A;
+  --color-primary-hover:   #7AC8AD;
+  --color-primary-soft:    #1C3A30;
+  --color-on-primary:      #101412;
+  --color-focus-ring:      rgba(95, 184, 154, 0.40);
+
+  /* Sucesso (verde-lima, para não confundir com a primária) */
+  --color-success:         #A5D46A;
+  --color-success-bg:      #27330F;
+  --color-success-text:    #A5D46A;
+
+  /* Alerta */
+  --color-warning:         #E5B93C;
+  --color-warning-bg:      #33290E;
+  --color-warning-text:    #E5B93C;
+
+  /* Erro */
+  --color-danger:          #F06B6B;
+  --color-danger-bg:       #3A1A1A;
+  --color-danger-text:     #F06B6B;
+
+  /* Sombra */
+  --shadow-color:          rgba(0, 0, 0, 0.40);
+}
+
+
+/* =========================================================
+   Seguir o sistema quando o usuário não escolheu o modo
+   (aplica o escuro do tema ativo se não houver data-mode)
+   ========================================================= */
+@media (prefers-color-scheme: dark) {
+  [data-theme="cobre"]:not([data-mode]) {
+    --color-bg: #141210; --color-surface: #1C1916; --color-surface-raised: #25211D; --color-surface-hover: #2A2520;
+    --color-text: #EDE8E2; --color-text-secondary: #A39A90; --color-text-muted: #7D756C; --color-text-disabled: #5A534C;
+    --color-border: #34302A; --color-border-strong: #4A443C;
+    --color-primary: #E0915A; --color-primary-hover: #EAA574; --color-primary-soft: #3A2A1F; --color-on-primary: #141210; --color-focus-ring: rgba(224, 145, 90, 0.40);
+    --color-success: #5BC48A; --color-success-bg: #17301F; --color-success-text: #5BC48A;
+    --color-warning: #E5B93C; --color-warning-bg: #33290E; --color-warning-text: #E5B93C;
+    --color-danger: #F06B6B; --color-danger-bg: #3A1A1A; --color-danger-text: #F06B6B;
+    --shadow-color: rgba(0, 0, 0, 0.40);
+  }
+  [data-theme="verde"]:not([data-mode]) {
+    --color-bg: #101412; --color-surface: #171C19; --color-surface-raised: #1F2522; --color-surface-hover: #232A26;
+    --color-text: #E8ECE9; --color-text-secondary: #9AA49E; --color-text-muted: #758079; --color-text-disabled: #535C56;
+    --color-border: #2A322E; --color-border-strong: #3E4842;
+    --color-primary: #5FB89A; --color-primary-hover: #7AC8AD; --color-primary-soft: #1C3A30; --color-on-primary: #101412; --color-focus-ring: rgba(95, 184, 154, 0.40);
+    --color-success: #A5D46A; --color-success-bg: #27330F; --color-success-text: #A5D46A;
+    --color-warning: #E5B93C; --color-warning-bg: #33290E; --color-warning-text: #E5B93C;
+    --color-danger: #F06B6B; --color-danger-bg: #3A1A1A; --color-danger-text: #F06B6B;
+    --shadow-color: rgba(0, 0, 0, 0.40);
+  }
+}

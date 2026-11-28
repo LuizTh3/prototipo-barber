@@ -18,7 +18,13 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await auth.currentUser?.getIdToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
-  const res = await fetch(`${API_URL}${path}`, { ...init, headers });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { ...init, headers });
+  } catch {
+    // Falha de rede/CORS: o Worker não está rodando no endereço esperado.
+    throw new ApiError(0, `Servidor indisponível em ${API_URL}. Verifique se "npm run dev:worker" está rodando.`);
+  }
   const body = (await res.json().catch(() => ({}))) as { error?: string } & T;
   if (!res.ok) throw new ApiError(res.status, body.error ?? `Erro ${res.status}`);
   return body;

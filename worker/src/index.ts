@@ -1,18 +1,22 @@
 import {
   createTenantSchema,
   DEFAULT_BOOKING_RULES,
+  nowInTz,
   setRoleSchema,
   signUploadSchema,
   slugSchema,
+  type Professional,
   type Service,
   type Tenant,
+  type TimeOff,
 } from '@barber/shared';
+import { booking } from './booking';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { ZodError } from 'zod';
 import { signCloudinaryParams } from './cloudinary';
-import type { Env } from './env';
+import { isEmulator, type Env } from './env';
 import { Firestore, FirestoreError } from './firebase/firestore';
 import { getUserByEmail, setCustomClaims, verifyIdToken, type AuthUser } from './firebase/identity';
 
@@ -22,7 +26,11 @@ const app = new Hono<AppEnv>();
 
 app.use('*', (c, next) =>
   cors({
-    origin: (origin) => (c.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()).includes(origin) ? origin : null),
+    origin: (origin) => {
+      // Em desenvolvimento, qualquer porta de localhost é aceita (o Vite pode mudar de porta).
+      if (isEmulator(c.env) && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
+      return c.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()).includes(origin) ? origin : null;
+    },
     allowHeaders: ['Content-Type', 'Authorization', 'X-Bootstrap-Secret'],
     allowMethods: ['GET', 'POST', 'OPTIONS'],
     maxAge: 86400,
@@ -171,21 +179,33 @@ app.get('/public/:slug', async (c) => {
   const tenant = ref && (await fs.get<Tenant>(`tenants/${ref.tenantId}`));
   if (!ref || !tenant || tenant.status !== 'active') throw new HTTPException(404, { message: 'Barbearia não encontrada' });
 
-  const services = (await fs.query<Service>(`tenants/${ref.tenantId}`, 'services', {
-    field: 'active',
-    op: 'EQUAL',
-    value: true,
-  })).sort((a, b) => a.order - b.order);
+  const base = `tenants/${ref.tenantId}`;
+  const active = { field: 'active', op: 'EQUAL' as const, value: true };
+  const [services, pros, timeOffs] = await Promise.all([
+    fs.query<Service>(base, 'services', active),
+    fs.query<Professional>(base, 'professionals', active),
+    fs.query<TimeOff>(base, 'timeOff'),
+  ]);
+  const today = nowInTz(tenant.timezone).date;
 
   const body = {
     tenantId: ref.tenantId,
+    slug: tenant.slug,
     name: tenant.name,
     phone: tenant.phone,
     address: tenant.address,
     logoUrl: tenant.logoUrl,
+    theme: tenant.theme ?? 'cobre',
     timezone: tenant.timezone,
-    bookingRules: tenant.bookingRules,
-    services,
+    bookingRules: { ...DEFAULT_BOOKING_RULES, ...tenant.bookingRules },
+    services: services.sort((a, b) => a.order - b.order),
+    // Só dados públicos do barbeiro (sem comissão nem conta vinculada).
+    professionals: pros
+      .sort((a, b) => a.order - b.order)
+      .map(({ id, name, photoUrl, serviceIds, weekly, active: on }) => ({ id, name, photoUrl, serviceIds, weekly, active: on })),
+    timeOffs: timeOffs
+      .filter((t) => t.endDate >= today)
+      .map(({ professionalId, startDate, endDate }) => ({ professionalId, startDate, endDate })),
   };
   const res = c.json(body, 200, { 'Cache-Control': `public, max-age=${PUBLIC_TTL_SECONDS}` });
   c.executionCtx.waitUntil(cache.put(key, res.clone()));
@@ -199,6 +219,9 @@ app.post('/public/purge', requireAuth, requireOwner, async (c) => {
   if (tenant) await (caches as unknown as { default: Cache }).default.delete(publicCacheKey(c, tenant.slug));
   return c.json({ ok: true });
 });
+
+// Agendamento público: /public/t/:tenantId/...
+app.route('/public', booking);
 
 // ---------- Erros ----------
 

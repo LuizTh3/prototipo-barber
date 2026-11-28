@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { WEEKDAYS, type Weekday } from './types';
+import { toMinutes } from './time';
+import { normalizePhoneBR } from './phone';
 
 export const slugSchema = z
   .string()
@@ -7,6 +10,7 @@ export const slugSchema = z
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use letras minúsculas, números e hífen');
 
 export const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Formato HH:mm');
+export const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato AAAA-MM-DD');
 
 /** Super admin cria uma loja e vincula o dono (que já precisa ter conta). */
 export const createTenantSchema = z.object({
@@ -30,13 +34,98 @@ export const signUploadSchema = z.object({
 });
 export type SignUploadInput = z.infer<typeof signUploadSchema>;
 
+// ---------- Cadastros (Fase 1a) ----------
+
 export const serviceSchema = z.object({
-  name: z.string().trim().min(2).max(80),
-  description: z.string().max(300).optional(),
-  durationMin: z.number().int().min(5).max(480),
-  priceCents: z.number().int().min(0),
-  category: z.string().max(40).optional(),
+  name: z.string().trim().min(2, 'Informe o nome').max(80),
+  description: z.string().trim().max(300).optional(),
+  durationMin: z.number().int().min(5, 'Mínimo 5 min').max(480, 'Máximo 8 h'),
+  priceCents: z.number().int().min(0, 'Preço inválido'),
+  category: z.string().trim().max(40).optional(),
   active: z.boolean(),
   order: z.number().int().min(0),
   imageUrl: z.string().url().optional(),
 });
+export type ServiceInput = z.infer<typeof serviceSchema>;
+
+const timeRangeSchema = z
+  .object({ start: timeSchema, end: timeSchema })
+  .refine((r) => toMinutes(r.start) < toMinutes(r.end), 'O fim precisa ser depois do início');
+
+/** Intervalos do dia em ordem e sem sobreposição. */
+const dayRangesSchema = z
+  .array(timeRangeSchema)
+  .max(6)
+  .refine((ranges) => {
+    const sorted = [...ranges].sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
+    return sorted.every((r, i) => i === 0 || toMinutes(sorted[i - 1]!.end) <= toMinutes(r.start));
+  }, 'Os intervalos do dia não podem se sobrepor');
+
+export const weeklySchema = z.object(
+  Object.fromEntries(WEEKDAYS.map((d) => [d, dayRangesSchema.optional()])) as Record<
+    Weekday,
+    z.ZodOptional<typeof dayRangesSchema>
+  >,
+);
+
+export const professionalSchema = z.object({
+  name: z.string().trim().min(2, 'Informe o nome').max(60),
+  photoUrl: z.string().url().optional(),
+  active: z.boolean(),
+  serviceIds: z.array(z.string()).max(100),
+  commissionPct: z.number().min(0).max(100),
+  weekly: weeklySchema,
+  order: z.number().int().min(0),
+});
+export type ProfessionalInput = z.infer<typeof professionalSchema>;
+
+export const timeOffSchema = z
+  .object({
+    professionalId: z.string().nullable(),
+    startDate: dateSchema,
+    endDate: dateSchema,
+    reason: z.string().trim().max(100).optional(),
+  })
+  .refine((t) => t.startDate <= t.endDate, { message: 'A data final precisa ser igual ou depois da inicial', path: ['endDate'] });
+export type TimeOffInput = z.infer<typeof timeOffSchema>;
+
+export const bookingRulesSchema = z.object({
+  slotStepMin: z.union([z.literal(10), z.literal(15), z.literal(20), z.literal(30)]),
+  minAdvanceMin: z.number().int().min(0).max(7 * 24 * 60),
+  maxAdvanceDays: z.number().int().min(1).max(180),
+  cancelUntilMin: z.number().int().min(0).max(7 * 24 * 60),
+  maxUpcomingPerPhone: z.number().int().min(1).max(10),
+});
+
+export const tenantProfileSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  phone: z.string().trim().max(20).optional(),
+  address: z.string().trim().max(160).optional(),
+  theme: z.enum(['cobre', 'verde']),
+  bookingRules: bookingRulesSchema,
+});
+export type TenantProfileInput = z.infer<typeof tenantProfileSchema>;
+
+// ---------- Agendamento público (Fase 1b) ----------
+
+export const phoneSchema = z
+  .string()
+  .transform((v, ctx) => {
+    const n = normalizePhoneBR(v);
+    if (!n) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Telefone inválido. Use DDD + número.' });
+    return n ?? '';
+  });
+
+export const createBookingSchema = z.object({
+  serviceIds: z.array(z.string().min(1)).min(1, 'Escolha um serviço').max(5),
+  professionalId: z.string().min(1),
+  date: dateSchema,
+  start: timeSchema,
+  name: z.string().trim().min(2, 'Informe seu nome').max(60),
+  phone: phoneSchema,
+});
+export type CreateBookingInput = z.input<typeof createBookingSchema>;
+
+export const cancelBookingSchema = z.object({ token: z.string().min(16).max(128) });
+
+export const clientLookupSchema = z.object({ phone: phoneSchema });

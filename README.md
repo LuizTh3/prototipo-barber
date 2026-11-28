@@ -40,15 +40,32 @@ npm run dev:web
 
 ### Primeiro acesso
 
-1. No app, **crie uma conta** (você = super admin) e outra para o dono da barbearia de teste.
-2. Promova sua conta a super admin uma única vez, usando o `BOOTSTRAP_SECRET` do `worker/.dev.vars` e o ID token da sua sessão. O jeito mais simples é rodar no console do navegador (F12), logado:
-   ```js
-   const t = await (await import('/src/lib/firebase.ts')).auth.currentUser.getIdToken();
-   await fetch('http://localhost:8787/bootstrap/super-admin', { method: 'POST',
-     headers: { Authorization: `Bearer ${t}`, 'X-Bootstrap-Secret': 'SEU_SECRET' } });
+1. Em http://localhost:5173/login, clique em **Criar conta** e crie a sua conta (que vai ser a de super admin). Crie também uma segunda conta para o dono da barbearia de teste.
+2. Com os emuladores rodando, transforme a sua conta em super admin:
+   ```powershell
+   npm run make-admin -- seu@email.com
    ```
-3. Saia e entre de novo. Em **/plataforma**, crie a barbearia informando o e-mail do dono.
-4. Entre como dono: o painel fica em **/admin** e a página pública em **/b/{slug}**.
+3. No app, clique em **Sair** e entre de novo. Isso é obrigatório, porque o acesso novo só vale a partir de um novo login. Depois abra http://localhost:5173/plataforma.
+4. Em **/plataforma**, crie a barbearia informando o e-mail da conta do dono.
+5. Saia e entre com a conta do dono: o painel fica em **/admin** e a página pública em **/b/{slug}**.
+
+Os emuladores guardam tudo só na memória. Ao encerrá-los, as contas somem e esses passos precisam ser repetidos.
+
+## Telas
+
+| Endereço | Quem usa | O que faz |
+|---|---|---|
+| `/b/{slug}` | Cliente | Agendamento: serviço(s) → dia e horário → barbeiro → nome e telefone |
+| `/b/{slug}/agendamento/{id}?token=...` | Cliente | Ver, cancelar ou remarcar (link entregue na confirmação) |
+| `/admin` | Dono e barbeiro | Início com os próximos agendamentos |
+| `/admin/servicos`, `/barbeiros`, `/folgas`, `/configuracoes`, `/acessos` | Dono | Cadastros, horários, folgas, tema e regras do agendamento |
+| `/plataforma` | Super admin | Criar barbearias |
+
+## Interface
+
+- Componentes **shadcn/ui** (`apps/web/src/components/ui`), animados pelo **Animate UI** (`npx @animate-ui/cli animate <componente>`) e pelo `motion`.
+- Para adicionar um componente: `cd apps/web; npx shadcn@latest add <nome>; npx @animate-ui/cli@latest animate <nome>`.
+- Temas em [apps/web/src/temas.css](apps/web/src/temas.css) (cobre e verde-garrafa, claro e escuro). O `index.css` só liga esses tokens às variáveis do shadcn.
 
 ## Comandos
 
