@@ -71,13 +71,26 @@ const randomId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 20);
 
 // ---------- Rotas ----------
 
+/** Situação do secret da service account, sem expor o conteúdo. */
+function serviceAccountStatus(raw: string | undefined, projectId: string): string {
+  if (!raw?.trim()) return 'ausente ou vazio';
+  try {
+    const sa = JSON.parse(raw) as { client_email?: string; private_key?: string; project_id?: string };
+    if (!sa.client_email || !sa.private_key) return 'JSON sem client_email/private_key';
+    if (sa.project_id && sa.project_id !== projectId) return `de outro projeto (${sa.project_id})`;
+    return 'ok';
+  } catch {
+    return 'JSON inválido';
+  }
+}
+
 /** Diagnóstico rápido do deploy (não expõe segredos, só se estão configurados). */
 app.get('/health', (c) =>
   c.json({
     ok: true,
     project: c.env.FIREBASE_PROJECT_ID,
     emulators: c.env.USE_EMULATORS === 'true',
-    serviceAccount: Boolean(c.env.FIREBASE_SERVICE_ACCOUNT),
+    serviceAccount: serviceAccountStatus(c.env.FIREBASE_SERVICE_ACCOUNT, c.env.FIREBASE_PROJECT_ID),
     allowedOrigins: c.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()),
   }),
 );

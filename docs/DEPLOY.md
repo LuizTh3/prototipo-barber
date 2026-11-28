@@ -99,19 +99,21 @@ Anote o endereço mostrado no final, no formato `https://barber-api-production.S
 ### 2.5 Guardar a chave da service account como secret
 
 ```powershell
-cd worker; Get-Content C:\chaves\barber-service-account.json -Raw | npx wrangler secret put FIREBASE_SERVICE_ACCOUNT --env production; cd ..
+npm run secret:sa -- C:\chaves\barber-service-account.json
 ```
 
-O secret vale na hora, sem novo deploy.
+O comando valida o arquivo antes de enviar. O secret vale na hora, sem novo deploy.
+
+> Não use `Get-Content ... | npx wrangler secret put` no PowerShell: o conteúdo pode chegar **vazio** e a API responde 500 em tudo, com `"serviceAccount": "ausente ou vazio"` no `/health`.
 
 ### 2.6 Conferir
 Abra `https://barber-api-production.SUA-CONTA.workers.dev/health` no navegador. O esperado:
 
 ```json
-{ "ok": true, "project": "SEU_ID", "emulators": false, "serviceAccount": true, "allowedOrigins": ["https://SEU-PROJETO.pages.dev"] }
+{ "ok": true, "project": "SEU_ID", "emulators": false, "serviceAccount": "ok", "allowedOrigins": ["https://SEU-PROJETO.pages.dev"] }
 ```
 
-- `serviceAccount: false` significa que o passo 2.5 falhou.
+- `serviceAccount` diferente de `"ok"` significa que o passo 2.5 falhou (o texto diz o motivo: vazio, JSON inválido ou de outro projeto).
 - `emulators: true` significa que o deploy saiu sem `--env production`.
 
 ---
