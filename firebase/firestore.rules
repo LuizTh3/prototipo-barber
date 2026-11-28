@@ -1,0 +1,103 @@
+rules_version = '2';
+
+// Modelo multi-tenant: tudo de uma barbearia fica em tenants/{tenantId}/...
+// O vínculo usuário -> barbearia vem das custom claims (tenantId, role),
+// que só o Worker (com credencial de admin) consegue definir.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isMember(t) { return signedIn() && request.auth.token.tenantId == t; }
+    function isOwner(t) { return isMember(t) && request.auth.token.role == 'owner'; }
+    function isSuperAdmin() { return signedIn() && request.auth.token.superAdmin == true; }
+    function onlyChanges(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    // Índice slug -> tenantId. Público para leitura; só o Worker grava.
+    match /slugs/{slug} {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Espelho das claims, mantido pelo Worker.
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /tenants/{t} {
+      allow get: if isMember(t) || isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create, delete: if false; // só o Worker
+      // Dono edita dados da loja, mas não plano, status, slug nem dono.
+      allow update: if isOwner(t)
+        && onlyChanges(['name', 'phone', 'address', 'logoUrl', 'timezone', 'bookingRules']);
+
+      // Catálogo: leitura pública (a página pública usa o Worker com cache,
+      // mas a leitura direta também é permitida).
+      match /services/{id} {
+        allow read: if true;
+        allow write: if isOwner(t)
+          && request.resource.data.name is string
+          && request.resource.data.durationMin is int
+          && request.resource.data.durationMin >= 5
+          && request.resource.data.priceCents is int
+          && request.resource.data.priceCents >= 0
+          && request.resource.data.active is bool;
+        allow delete: if isOwner(t);
+      }
+
+      match /professionals/{id} {
+        allow read: if true;
+        allow write: if isOwner(t);
+      }
+
+      match /schedules/{professionalId} {
+        allow read: if true;
+        allow write: if isOwner(t);
+      }
+
+      match /timeOff/{id} {
+        allow read: if true;
+        allow write: if isOwner(t);
+      }
+
+      // Dados pessoais de clientes: só a equipe da loja.
+      match /clients/{id} {
+        allow read, write: if isMember(t);
+      }
+
+      // Agendamentos: a equipe lê e altera; criação online passa pelo Worker (Fase 1).
+      match /appointments/{id} {
+        allow read, create, update: if isMember(t);
+        allow delete: if false; // cancela-se por status, nunca apagando
+      }
+
+      // Horários ocupados: público para leitura (sem dados pessoais).
+      match /busy/{id} {
+        allow read: if true;
+        allow write: if isMember(t);
+      }
+
+      // Travas de horário: só podem ser CRIADAS (nunca sobrescritas) -> impede agendamento duplo.
+      match /locks/{id} {
+        allow read: if isMember(t);
+        allow create: if isMember(t);
+        allow update: if false;
+        allow delete: if isMember(t);
+      }
+
+      // Agregados do dashboard: só o dono lê. Regras de escrita detalhadas na Fase 2.
+      match /stats/{id} {
+        allow read: if isOwner(t);
+        allow write: if false;
+      }
+    }
+
+    // Qualquer outro caminho: negado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

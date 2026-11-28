@@ -1,0 +1,11 @@
+node_modules
+dist
+.env
+.env.local
+.dev.vars
+.wrangler
+*.log
+firebase-debug*.log
+firestore-debug.log
+service-account*.json
+.jtmp

@@ -1,0 +1,216 @@
+import {
+  createTenantSchema,
+  DEFAULT_BOOKING_RULES,
+  setRoleSchema,
+  signUploadSchema,
+  slugSchema,
+  type Service,
+  type Tenant,
+} from '@barber/shared';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
+import { cors } from 'hono/cors';
+import { HTTPException } from 'hono/http-exception';
+import { ZodError } from 'zod';
+import { signCloudinaryParams } from './cloudinary';
+import type { Env } from './env';
+import { Firestore, FirestoreError } from './firebase/firestore';
+import { getUserByEmail, setCustomClaims, verifyIdToken, type AuthUser } from './firebase/identity';
+
+type AppEnv = { Bindings: Env; Variables: { user: AuthUser } };
+
+const app = new Hono<AppEnv>();
+
+app.use('*', (c, next) =>
+  cors({
+    origin: (origin) => (c.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()).includes(origin) ? origin : null),
+    allowHeaders: ['Content-Type', 'Authorization', 'X-Bootstrap-Secret'],
+    allowMethods: ['GET', 'POST', 'OPTIONS'],
+    maxAge: 86400,
+  })(c, next),
+);
+
+// ---------- Autenticação ----------
+
+const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const header = c.req.header('Authorization') ?? '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  if (!token) throw new HTTPException(401, { message: 'Faça login para continuar' });
+  try {
+    c.set('user', await verifyIdToken(c.env, token));
+  } catch {
+    throw new HTTPException(401, { message: 'Sessão inválida ou expirada' });
+  }
+  await next();
+};
+
+const requireOwner: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const u = c.get('user');
+  if (!u.tenantId || u.role !== 'owner') throw new HTTPException(403, { message: 'Apenas o dono da barbearia' });
+  await next();
+};
+
+const requireMember: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (!c.get('user').tenantId) throw new HTTPException(403, { message: 'Conta sem barbearia vinculada' });
+  await next();
+};
+
+const requireSuperAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (!c.get('user').superAdmin) throw new HTTPException(403, { message: 'Apenas administradores da plataforma' });
+  await next();
+};
+
+const randomId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 20);
+
+// ---------- Rotas ----------
+
+app.get('/health', (c) => c.json({ ok: true }));
+
+/**
+ * Cria o primeiro super admin (você). Só funciona enquanto o secret BOOTSTRAP_SECRET existir.
+ * Depois de usar: `npx wrangler secret delete BOOTSTRAP_SECRET`.
+ */
+app.post('/bootstrap/super-admin', requireAuth, async (c) => {
+  const secret = c.env.BOOTSTRAP_SECRET;
+  if (!secret || c.req.header('X-Bootstrap-Secret') !== secret) throw new HTTPException(403, { message: 'Proibido' });
+  const u = c.get('user');
+  const current = u.email ? await getUserByEmail(c.env, u.email) : null;
+  await setCustomClaims(c.env, u.uid, { ...(current?.claims ?? {}), superAdmin: true });
+  return c.json({ ok: true, uid: u.uid });
+});
+
+/** Super admin cria uma barbearia e vincula o dono (que já precisa ter conta). */
+app.post('/admin/tenants', requireAuth, requireSuperAdmin, async (c) => {
+  const input = createTenantSchema.parse(await c.req.json());
+  const owner = await getUserByEmail(c.env, input.ownerEmail);
+  if (!owner) throw new HTTPException(404, { message: 'O dono precisa criar uma conta antes' });
+  if (owner.claims.tenantId) throw new HTTPException(409, { message: 'Este usuário já pertence a uma barbearia' });
+
+  const fs = new Firestore(c.env);
+  const tenantId = randomId();
+  const tenant: Omit<Tenant, 'createdAt'> = {
+    name: input.name,
+    slug: input.slug,
+    timezone: input.timezone,
+    phone: input.phone,
+    plan: 'free',
+    status: 'active',
+    bookingRules: DEFAULT_BOOKING_RULES,
+    ownerUid: owner.uid,
+  };
+
+  try {
+    // Atômico: se o slug já existir, nada é gravado.
+    await fs.commit([
+      fs.create(`slugs/${input.slug}`, { tenantId }),
+      fs.create(`tenants/${tenantId}`, tenant, ['createdAt']),
+      fs.merge(`users/${owner.uid}`, { tenantId, role: 'owner', email: owner.email }, ['updatedAt']),
+    ]);
+  } catch (e) {
+    if (e instanceof FirestoreError && (e.grpcStatus === 'FAILED_PRECONDITION' || e.grpcStatus === 'ALREADY_EXISTS')) {
+      throw new HTTPException(409, { message: 'Este endereço (slug) já está em uso' });
+    }
+    throw e;
+  }
+
+  await setCustomClaims(c.env, owner.uid, { ...owner.claims, tenantId, role: 'owner' });
+  return c.json({ tenantId }, 201);
+});
+
+/** Dono da loja dá acesso (owner/barber) a um usuário que já tem conta. */
+app.post('/team/role', requireAuth, requireOwner, async (c) => {
+  const input = setRoleSchema.parse(await c.req.json());
+  const me = c.get('user');
+  const target = await getUserByEmail(c.env, input.email);
+  if (!target) throw new HTTPException(404, { message: 'Este e-mail ainda não tem conta' });
+  if (target.claims.tenantId && target.claims.tenantId !== me.tenantId) {
+    throw new HTTPException(409, { message: 'Este usuário pertence a outra barbearia' });
+  }
+  if (target.uid === me.uid && input.role !== 'owner') {
+    throw new HTTPException(400, { message: 'Você não pode remover o próprio acesso de dono' });
+  }
+
+  const fs = new Firestore(c.env);
+  await fs.commit([
+    fs.merge(`users/${target.uid}`, { tenantId: me.tenantId, role: input.role, email: target.email }, ['updatedAt']),
+  ]);
+  await setCustomClaims(c.env, target.uid, { ...target.claims, tenantId: me.tenantId, role: input.role });
+  return c.json({ ok: true });
+});
+
+/** Assinatura para o front enviar imagem direto ao Cloudinary, sempre na pasta da própria loja. */
+app.post('/uploads/sign', requireAuth, requireMember, async (c) => {
+  const { kind } = signUploadSchema.parse(await c.req.json());
+  if (!c.env.CLOUDINARY_API_SECRET || !c.env.CLOUDINARY_CLOUD_NAME) {
+    throw new HTTPException(503, { message: 'Upload de imagens não configurado' });
+  }
+  const folder = `${c.env.CLOUDINARY_ROOT_FOLDER}/tenants/${c.get('user').tenantId}/${kind}`;
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = await signCloudinaryParams({ folder, timestamp }, c.env.CLOUDINARY_API_SECRET);
+  return c.json({ cloudName: c.env.CLOUDINARY_CLOUD_NAME, apiKey: c.env.CLOUDINARY_API_KEY, folder, timestamp, signature });
+});
+
+// ---------- Página pública (com cache na borda) ----------
+
+const PUBLIC_TTL_SECONDS = 300;
+
+function publicCacheKey(c: Context<AppEnv>, slug: string): Request {
+  return new Request(new URL(`/public/${slug}`, c.req.url).toString(), { method: 'GET' });
+}
+
+app.get('/public/:slug', async (c) => {
+  const slug = slugSchema.safeParse(c.req.param('slug'));
+  if (!slug.success) throw new HTTPException(404, { message: 'Barbearia não encontrada' });
+
+  const cache = (caches as unknown as { default: Cache }).default;
+  const key = publicCacheKey(c, slug.data);
+  const hit = await cache.match(key);
+  if (hit) return new Response(hit.body, hit);
+
+  const fs = new Firestore(c.env);
+  const ref = await fs.get<{ tenantId: string }>(`slugs/${slug.data}`);
+  const tenant = ref && (await fs.get<Tenant>(`tenants/${ref.tenantId}`));
+  if (!ref || !tenant || tenant.status !== 'active') throw new HTTPException(404, { message: 'Barbearia não encontrada' });
+
+  const services = (await fs.query<Service>(`tenants/${ref.tenantId}`, 'services', {
+    field: 'active',
+    op: 'EQUAL',
+    value: true,
+  })).sort((a, b) => a.order - b.order);
+
+  const body = {
+    tenantId: ref.tenantId,
+    name: tenant.name,
+    phone: tenant.phone,
+    address: tenant.address,
+    logoUrl: tenant.logoUrl,
+    timezone: tenant.timezone,
+    bookingRules: tenant.bookingRules,
+    services,
+  };
+  const res = c.json(body, 200, { 'Cache-Control': `public, max-age=${PUBLIC_TTL_SECONDS}` });
+  c.executionCtx.waitUntil(cache.put(key, res.clone()));
+  return res;
+});
+
+/** Chamado pelo painel após editar serviços/perfil, para a página pública atualizar na hora. */
+app.post('/public/purge', requireAuth, requireOwner, async (c) => {
+  const fs = new Firestore(c.env);
+  const tenant = await fs.get<Tenant>(`tenants/${c.get('user').tenantId}`);
+  if (tenant) await (caches as unknown as { default: Cache }).default.delete(publicCacheKey(c, tenant.slug));
+  return c.json({ ok: true });
+});
+
+// ---------- Erros ----------
+
+app.onError((err, c) => {
+  if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
+  if (err instanceof ZodError) {
+    return c.json({ error: 'Dados inválidos', issues: err.issues.map((i) => ({ path: i.path, message: i.message })) }, 400);
+  }
+  console.error(err);
+  return c.json({ error: 'Erro interno' }, 500);
+});
+
+app.notFound((c) => c.json({ error: 'Rota não encontrada' }, 404));
+
+export default app;

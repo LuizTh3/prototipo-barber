@@ -1,0 +1,27 @@
+{
+  "name": "barber-saas",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "worker",
+    "firebase"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w @barber/web",
+    "dev:worker": "npm run dev -w @barber/worker",
+    "emulators": "node scripts/firebase.mjs emulators:start --only auth,firestore --project demo-barber",
+    "build": "npm run build -w @barber/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test -w @barber/shared && npm run test -w @barber/worker",
+    "test:rules": "node scripts/firebase.mjs emulators:exec --only firestore --project demo-barber \"npm run test -w @barber/firebase-rules\"",
+    "deploy:rules": "node scripts/firebase.mjs deploy --only firestore"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

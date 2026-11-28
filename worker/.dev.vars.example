@@ -1,0 +1,5 @@
+# Copie para .dev.vars (já ignorado pelo git). Usado apenas pelo `wrangler dev`.
+# Com USE_EMULATORS=true a service account não é necessária.
+FIREBASE_SERVICE_ACCOUNT=
+CLOUDINARY_API_SECRET=
+BOOTSTRAP_SECRET=troque-por-um-valor-aleatorio
