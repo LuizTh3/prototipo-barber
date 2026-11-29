@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { WEEKDAYS, type Weekday } from './types';
+import { THEME_NAMES, WEEKDAYS, type Weekday } from './types';
 import { toMinutes } from './time';
 import { normalizePhoneBR } from './phone';
 import { DEFAULT_TIMEZONE, timezoneSchema } from './timezones';
@@ -116,7 +116,7 @@ export const tenantProfileSchema = z.object({
   name: z.string().trim().min(2).max(80),
   phone: z.string().trim().max(20).optional(),
   address: z.string().trim().max(160).optional(),
-  theme: z.enum(['cobre', 'verde']),
+  theme: z.enum(THEME_NAMES),
   bookingRules: bookingRulesSchema,
   messageTemplates: z.object({ confirmation: z.string().max(1000, 'Mensagem muito longa (máx. 1000)') }).optional(),
 });

@@ -281,7 +281,8 @@ function ReportView({ report: r, range, filteredByService }: { report: Report; r
   const right = (n: number) => Array(n).fill('right') as 'right'[];
 
   return (
-    <div className="grid gap-4">
+    // minmax(0,1fr): impede que conteúdo largo (abas, tabelas) alargue a página no celular
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Stat i={0} label="Faturamento" value={formatBRL(r.revenueCents)} />
         <Stat i={1} label="Concluídos" value={String(r.count)} />
@@ -294,15 +295,16 @@ function ReportView({ report: r, range, filteredByService }: { report: Report; r
         <p className="text-xs text-muted-foreground">Com filtro de serviço, os valores são a parte daquele serviço em cada atendimento.</p>
       )}
 
-      <Tabs defaultValue="financeiro">
-        <TabsList>
+      <Tabs defaultValue="financeiro" className="min-w-0">
+        {/* No celular as abas rolam na horizontal em vez de estourar a largura */}
+        <TabsList className="max-w-full justify-start overflow-x-auto [scrollbar-width:none]">
           <TabsTrigger value="financeiro">Financeiro</TabsTrigger>
           <TabsTrigger value="barbeiros">Barbeiros e comissões</TabsTrigger>
           <TabsTrigger value="servicos">Serviços</TabsTrigger>
           <TabsTrigger value="atendimentos">Atendimentos ({r.rows.length})</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="financeiro" className="grid gap-4 pt-3 lg:grid-cols-3">
+        <TabsContent value="financeiro" className="grid grid-cols-[minmax(0,1fr)] gap-4 pt-3 lg:grid-cols-3">
           {days.length > 1 && (
             <Card className="lg:col-span-3">
               <CardHeader>
@@ -384,7 +386,7 @@ function ReportView({ report: r, range, filteredByService }: { report: Report; r
           </Card>
         </TabsContent>
 
-        <TabsContent value="servicos" className="grid gap-4 pt-3 lg:grid-cols-2">
+        <TabsContent value="servicos" className="grid grid-cols-[minmax(0,1fr)] gap-4 pt-3 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>Mais vendidos</CardTitle>

@@ -129,35 +129,42 @@ export default function SettingsPage() {
             aparelho.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
-          {THEMES.map((t) => {
-            const on = theme === t.value;
-            return (
-              <motion.button
-                key={t.value}
-                type="button"
-                whileTap={{ scale: 0.98 }}
-                onClick={() => setThemeChoice(t.value)}
-                aria-pressed={on}
-                className={cn(
-                  'relative flex items-center gap-3 rounded-xl border p-3 text-left transition-colors',
-                  on ? 'border-primary' : 'hover:border-primary/40',
-                )}
-              >
-                {on && (
-                  <motion.span
-                    layoutId="theme-active"
-                    className="absolute inset-0 rounded-xl bg-accent"
-                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                  />
-                )}
-                <span className="relative size-8 rounded-full ring-2 ring-background" style={{ background: t.swatch }} />
-                <span className="relative font-medium">{t.label}</span>
-                {on && <Check className="relative ml-auto size-4 text-primary" />}
-              </motion.button>
-            );
-          })}
-          <ModeToggle />
+        <CardContent className="grid gap-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {THEMES.map((t) => {
+              const on = theme === t.value;
+              return (
+                <motion.button
+                  key={t.value}
+                  type="button"
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => setThemeChoice(t.value)}
+                  aria-pressed={on}
+                  className={cn(
+                    'relative flex items-center gap-3 rounded-xl border p-3 text-left transition-colors',
+                    on ? 'border-primary' : 'hover:border-primary/40',
+                  )}
+                >
+                  {on && (
+                    <motion.span
+                      layoutId="theme-active"
+                      className="absolute inset-0 rounded-xl bg-accent"
+                      transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                    />
+                  )}
+                  <span className="relative size-8 shrink-0 rounded-full ring-2 ring-background" style={{ background: t.swatch }} />
+                  <span className="relative min-w-0">
+                    <span className="block font-medium">{t.label}</span>
+                    <span className="block text-xs text-muted-foreground">{t.hint}</span>
+                  </span>
+                  {on && <Check className="relative ml-auto size-4 shrink-0 text-primary" />}
+                </motion.button>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+            Modo neste aparelho: <ModeToggle />
+          </div>
         </CardContent>
       </Card>
 

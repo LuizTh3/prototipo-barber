@@ -58,7 +58,7 @@ service cloud.firestore {
         && onlyChanges(['name', 'phone', 'address', 'logoUrl', 'timezone', 'bookingRules', 'theme', 'messageTemplates'])
         && validImage('logoUrl')
         && validTimezone()
-        && (!('theme' in request.resource.data) || request.resource.data.theme in ['cobre', 'verde'])
+        && (!('theme' in request.resource.data) || request.resource.data.theme in ['cobre', 'verde', 'rose', 'azul'])
         && (!('messageTemplates' in request.resource.data)
             || request.resource.data.messageTemplates.get('confirmation', '').size() <= 1000);
       // Super admin cuida da assinatura (docs/PLATAFORMA-ADMIN.md). O dono não mexe nesses campos.

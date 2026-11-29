@@ -26,9 +26,12 @@
   },
   "devDependencies": {
     "typescript": "^5.9.0",
-    "vitest": "^3.2.0"
+    "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
   }
 }

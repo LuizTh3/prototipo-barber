@@ -477,7 +477,8 @@ function BookingFlow({ profile }: { profile: PublicProfile }) {
             animate={{ y: 0 }}
             exit={{ y: 100 }}
             transition={{ type: 'spring', stiffness: 400, damping: 35 }}
-            className="fixed inset-x-0 bottom-0 border-t bg-background/95 backdrop-blur"
+            // z-30: acima do conteúdo (z-10), que sobe sobre o cabeçalho
+            className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur"
           >
             <div className="mx-auto flex max-w-xl items-center gap-3 p-4">
               <div className="flex-1 text-sm">

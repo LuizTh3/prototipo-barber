@@ -108,9 +108,9 @@ export default function ClientsPage() {
                 layout
                 {...listItemMotion}
                 onClick={() => open(c.id)}
-                className="flex items-center gap-3 rounded-xl border bg-card p-3 text-left transition-colors hover:border-primary/40"
+                className="flex w-full min-w-0 items-center gap-3 rounded-xl border bg-card p-3 text-left transition-colors hover:border-primary/40"
               >
-                <Avatar className="size-10">
+                <Avatar className="size-10 shrink-0">
                   <AvatarFallback className="bg-primary/10 text-primary">{initials(c.name)}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
@@ -119,8 +119,13 @@ export default function ClientsPage() {
                     {formatPhoneBR(c.phone)} · {lastVisitLabel(c)}
                   </p>
                 </div>
-                {(c.upcoming?.length ?? 0) > 0 && <Badge>Agendado</Badge>}
-                {(c.noShows ?? 0) > 0 && <Badge variant="outline">{c.noShows} falta(s)</Badge>}
+                {/* No celular os selos empilham para não empurrar a linha para fora da tela */}
+                {((c.upcoming?.length ?? 0) > 0 || (c.noShows ?? 0) > 0) && (
+                  <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
+                    {(c.upcoming?.length ?? 0) > 0 && <Badge>Agendado</Badge>}
+                    {(c.noShows ?? 0) > 0 && <Badge variant="outline">{c.noShows} falta(s)</Badge>}
+                  </div>
+                )}
                 <span className="hidden w-20 text-right text-sm text-muted-foreground sm:block">{c.visits ?? 0} visita(s)</span>
               </motion.button>
             ))}

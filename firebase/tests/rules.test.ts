@@ -258,7 +258,8 @@ describe('barbeiros e folgas', () => {
     assertSucceeds(updateDoc(doc(ownerA(), 'tenants/A'), { timezone: 'America/Rio_Branco' })));
   it('fuso não suportado é recusado', () =>
     assertFails(updateDoc(doc(ownerA(), 'tenants/A'), { timezone: 'Europe/Lisbon' })));
-  it('tema inexistente é recusado', () => assertFails(updateDoc(doc(ownerA(), 'tenants/A'), { theme: 'rosa' })));
+  it('dono escolhe o tema rosé', () => assertSucceeds(updateDoc(doc(ownerA(), 'tenants/A'), { theme: 'rose' })));
+  it('tema inexistente é recusado', () => assertFails(updateDoc(doc(ownerA(), 'tenants/A'), { theme: 'neon' })));
   it('dono salva modelo de mensagem', () =>
     assertSucceeds(updateDoc(doc(ownerA(), 'tenants/A'), { messageTemplates: { confirmation: 'Olá {cliente}' } })));
   it('modelo de mensagem gigante é recusado', () =>

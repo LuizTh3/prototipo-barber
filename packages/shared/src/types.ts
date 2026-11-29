@@ -42,11 +42,17 @@ export interface BookingRules {
   maxUpcomingPerPhone: number;
 }
 
-/** Temas visuais disponíveis (apps/web/src/temas.css). */
-export type ThemeName = 'cobre' | 'verde';
-export const THEMES: { value: ThemeName; label: string; swatch: string }[] = [
-  { value: 'cobre', label: 'Cobre', swatch: '#A8582A' },
-  { value: 'verde', label: 'Verde-garrafa', swatch: '#1F5C4A' },
+/**
+ * Temas visuais disponíveis (apps/web/src/temas.css).
+ * Tema novo: blocos no temas.css + uma linha aqui + o nome na lista de `theme` do firestore.rules.
+ */
+export const THEME_NAMES = ['cobre', 'verde', 'rose', 'azul'] as const;
+export type ThemeName = (typeof THEME_NAMES)[number];
+export const THEMES: { value: ThemeName; label: string; swatch: string; hint: string }[] = [
+  { value: 'cobre', label: 'Cobre', swatch: '#A8582A', hint: 'Clássico de barbearia' },
+  { value: 'verde', label: 'Verde-garrafa', swatch: '#1F5C4A', hint: 'Sóbrio e elegante' },
+  { value: 'rose', label: 'Rosé', swatch: '#A8456A', hint: 'Salões de beleza e estética' },
+  { value: 'azul', label: 'Azul-petróleo', swatch: '#1E5A7E', hint: 'Neutro, combina com tudo' },
 ];
 
 export interface Tenant {

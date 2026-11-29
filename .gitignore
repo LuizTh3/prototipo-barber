@@ -9,3 +9,4 @@ firebase-debug*.log
 firestore-debug.log
 service-account*.json
 .jtmp
+.env.*.local

@@ -1,7 +1,9 @@
 /* =========================================================
-   Temas da aplicação: cobre e verde-garrafa
+   Temas da aplicação: cobre, verde-garrafa, rosé e azul-petróleo
    Uso: <html data-theme="cobre" data-mode="light">
-        data-theme: cobre | verde
+        data-theme: cobre | verde | rose | azul
+   Para criar um tema: copie os blocos claro/escuro, o bloco do @media
+   no fim do arquivo e registre o nome em THEMES (packages/shared/src/types.ts)
         data-mode:  light | dark
    ========================================================= */
 
@@ -196,6 +198,194 @@
 
 
 /* =========================================================
+   TEMA ROSÉ · CLARO (salões de beleza)
+   ========================================================= */
+[data-theme="rose"][data-mode="light"] {
+  /* Fundos */
+  --color-bg:              #FBF7F8;
+  --color-surface:         #FFFFFF;
+  --color-surface-raised:  #FFFFFF;
+  --color-surface-hover:   #F5EDF0;
+
+  /* Texto */
+  --color-text:            #1F1A1C;
+  --color-text-secondary:  #6C5E64;
+  --color-text-muted:      #8E7F85;
+  --color-text-disabled:   #B9ADB2;
+
+  /* Bordas */
+  --color-border:          #EDE3E7;
+  --color-border-strong:   #DBCDD3;
+
+  /* Primária */
+  --color-primary:         #A8456A;
+  --color-primary-hover:   #8E3858;
+  --color-primary-soft:    #F6E4EB;
+  --color-on-primary:      #FFFFFF;
+  --color-focus-ring:      rgba(168, 69, 106, 0.35);
+
+  /* Sucesso */
+  --color-success:         #2F8A57;
+  --color-success-bg:      #E2F2E8;
+  --color-success-text:    #2F8A57;
+
+  /* Alerta */
+  --color-warning:         #B98900;
+  --color-warning-bg:      #FBF1D6;
+  --color-warning-text:    #8A6600;
+
+  /* Erro */
+  --color-danger:          #C42B2B;
+  --color-danger-bg:       #FBE5E5;
+  --color-danger-text:     #C42B2B;
+
+  /* Sombra */
+  --shadow-color:          rgba(31, 26, 28, 0.08);
+}
+
+
+/* =========================================================
+   TEMA ROSÉ · ESCURO
+   ========================================================= */
+[data-theme="rose"][data-mode="dark"] {
+  /* Fundos */
+  --color-bg:              #151113;
+  --color-surface:         #1D171A;
+  --color-surface-raised:  #261F23;
+  --color-surface-hover:   #2B2327;
+
+  /* Texto */
+  --color-text:            #F0E8EC;
+  --color-text-secondary:  #AA9BA2;
+  --color-text-muted:      #857880;
+  --color-text-disabled:   #5C5257;
+
+  /* Bordas */
+  --color-border:          #352C30;
+  --color-border-strong:   #4C4146;
+
+  /* Primária */
+  --color-primary:         #E890AE;
+  --color-primary-hover:   #F0A8C0;
+  --color-primary-soft:    #3D2330;
+  --color-on-primary:      #151113;
+  --color-focus-ring:      rgba(232, 144, 174, 0.40);
+
+  /* Sucesso */
+  --color-success:         #5BC48A;
+  --color-success-bg:      #17301F;
+  --color-success-text:    #5BC48A;
+
+  /* Alerta */
+  --color-warning:         #E5B93C;
+  --color-warning-bg:      #33290E;
+  --color-warning-text:    #E5B93C;
+
+  /* Erro */
+  --color-danger:          #F06B6B;
+  --color-danger-bg:       #3A1A1A;
+  --color-danger-text:     #F06B6B;
+
+  /* Sombra */
+  --shadow-color:          rgba(0, 0, 0, 0.40);
+}
+
+
+/* =========================================================
+   TEMA AZUL-PETRÓLEO · CLARO
+   ========================================================= */
+[data-theme="azul"][data-mode="light"] {
+  /* Fundos */
+  --color-bg:              #F6F8F9;
+  --color-surface:         #FFFFFF;
+  --color-surface-raised:  #FFFFFF;
+  --color-surface-hover:   #EDF1F3;
+
+  /* Texto */
+  --color-text:            #171C1F;
+  --color-text-secondary:  #5C666B;
+  --color-text-muted:      #7F888D;
+  --color-text-disabled:   #B0B7BB;
+
+  /* Bordas */
+  --color-border:          #E0E5E8;
+  --color-border-strong:   #CBD2D6;
+
+  /* Primária */
+  --color-primary:         #1E5A7E;
+  --color-primary-hover:   #174A68;
+  --color-primary-soft:    #DCE9F0;
+  --color-on-primary:      #FFFFFF;
+  --color-focus-ring:      rgba(30, 90, 126, 0.35);
+
+  /* Sucesso */
+  --color-success:         #2F8A57;
+  --color-success-bg:      #E2F2E8;
+  --color-success-text:    #2F8A57;
+
+  /* Alerta */
+  --color-warning:         #B98900;
+  --color-warning-bg:      #FBF1D6;
+  --color-warning-text:    #8A6600;
+
+  /* Erro */
+  --color-danger:          #C42B2B;
+  --color-danger-bg:       #FBE5E5;
+  --color-danger-text:     #C42B2B;
+
+  /* Sombra */
+  --shadow-color:          rgba(23, 28, 31, 0.08);
+}
+
+
+/* =========================================================
+   TEMA AZUL-PETRÓLEO · ESCURO
+   ========================================================= */
+[data-theme="azul"][data-mode="dark"] {
+  /* Fundos */
+  --color-bg:              #0F1316;
+  --color-surface:         #161B1F;
+  --color-surface-raised:  #1E2428;
+  --color-surface-hover:   #22292E;
+
+  /* Texto */
+  --color-text:            #E6ECEF;
+  --color-text-secondary:  #98A4AA;
+  --color-text-muted:      #76828A;
+  --color-text-disabled:   #4F595E;
+
+  /* Bordas */
+  --color-border:          #283137;
+  --color-border-strong:   #3B464C;
+
+  /* Primária */
+  --color-primary:         #6DB4D8;
+  --color-primary-hover:   #8AC4E2;
+  --color-primary-soft:    #1B3442;
+  --color-on-primary:      #0F1316;
+  --color-focus-ring:      rgba(109, 180, 216, 0.40);
+
+  /* Sucesso */
+  --color-success:         #5BC48A;
+  --color-success-bg:      #17301F;
+  --color-success-text:    #5BC48A;
+
+  /* Alerta */
+  --color-warning:         #E5B93C;
+  --color-warning-bg:      #33290E;
+  --color-warning-text:    #E5B93C;
+
+  /* Erro */
+  --color-danger:          #F06B6B;
+  --color-danger-bg:       #3A1A1A;
+  --color-danger-text:     #F06B6B;
+
+  /* Sombra */
+  --shadow-color:          rgba(0, 0, 0, 0.40);
+}
+
+
+/* =========================================================
    Seguir o sistema quando o usuário não escolheu o modo
    (aplica o escuro do tema ativo se não houver data-mode)
    ========================================================= */
@@ -216,6 +406,26 @@
     --color-border: #2A322E; --color-border-strong: #3E4842;
     --color-primary: #5FB89A; --color-primary-hover: #7AC8AD; --color-primary-soft: #1C3A30; --color-on-primary: #101412; --color-focus-ring: rgba(95, 184, 154, 0.40);
     --color-success: #A5D46A; --color-success-bg: #27330F; --color-success-text: #A5D46A;
+    --color-warning: #E5B93C; --color-warning-bg: #33290E; --color-warning-text: #E5B93C;
+    --color-danger: #F06B6B; --color-danger-bg: #3A1A1A; --color-danger-text: #F06B6B;
+    --shadow-color: rgba(0, 0, 0, 0.40);
+  }
+  [data-theme="rose"]:not([data-mode]) {
+    --color-bg: #151113; --color-surface: #1D171A; --color-surface-raised: #261F23; --color-surface-hover: #2B2327;
+    --color-text: #F0E8EC; --color-text-secondary: #AA9BA2; --color-text-muted: #857880; --color-text-disabled: #5C5257;
+    --color-border: #352C30; --color-border-strong: #4C4146;
+    --color-primary: #E890AE; --color-primary-hover: #F0A8C0; --color-primary-soft: #3D2330; --color-on-primary: #151113; --color-focus-ring: rgba(232, 144, 174, 0.40);
+    --color-success: #5BC48A; --color-success-bg: #17301F; --color-success-text: #5BC48A;
+    --color-warning: #E5B93C; --color-warning-bg: #33290E; --color-warning-text: #E5B93C;
+    --color-danger: #F06B6B; --color-danger-bg: #3A1A1A; --color-danger-text: #F06B6B;
+    --shadow-color: rgba(0, 0, 0, 0.40);
+  }
+  [data-theme="azul"]:not([data-mode]) {
+    --color-bg: #0F1316; --color-surface: #161B1F; --color-surface-raised: #1E2428; --color-surface-hover: #22292E;
+    --color-text: #E6ECEF; --color-text-secondary: #98A4AA; --color-text-muted: #76828A; --color-text-disabled: #4F595E;
+    --color-border: #283137; --color-border-strong: #3B464C;
+    --color-primary: #6DB4D8; --color-primary-hover: #8AC4E2; --color-primary-soft: #1B3442; --color-on-primary: #0F1316; --color-focus-ring: rgba(109, 180, 216, 0.40);
+    --color-success: #5BC48A; --color-success-bg: #17301F; --color-success-text: #5BC48A;
     --color-warning: #E5B93C; --color-warning-bg: #33290E; --color-warning-text: #E5B93C;
     --color-danger: #F06B6B; --color-danger-bg: #3A1A1A; --color-danger-text: #F06B6B;
     --shadow-color: rgba(0, 0, 0, 0.40);

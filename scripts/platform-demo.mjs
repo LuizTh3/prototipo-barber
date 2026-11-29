@@ -159,7 +159,7 @@ for (const [i, s] of SHOPS.entries()) {
       plan: s.plan,
       status,
       paidUntil,
-      theme: i % 2 ? 'verde' : 'cobre',
+      theme: ['cobre', 'verde', 'rose', 'azul'][i % 4],
       ownerUid: `${id}-owner`,
       bookingRules: { slotStepMin: 15, minAdvanceMin: 60, maxAdvanceDays: 30, cancelUntilMin: 120, maxUpcomingPerPhone: 2 },
       createdAt: new Date(at(firstStart)),
