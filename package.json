@@ -24,14 +24,14 @@
     "set-timezone": "node scripts/set-timezone.mjs",
     "platform:demo": "node scripts/platform-demo.mjs"
   },
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.7"
+  },
   "devDependencies": {
     "typescript": "^5.9.0",
     "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=20"
-  },
-  "dependencies": {
-    "zod": "4.6.7"
   }
 }
